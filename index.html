@@ -1,0 +1,2800 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07090D">
+<title>小语 · 中文编程语言</title>
+<style>
+:root{
+  --bg:#07090D; --panel:#0E1219; --panel2:#141A24; --line:#222A36;
+  --text:#E8ECF3; --dim:#7C8798; --accent:#5FE0FF; --ok:#5FD9A0;
+  --warn:#E5C07B; --err:#FF6B7A; --code:#0A0E14;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+/* ===== 最稳健布局：纯文档流，不用 flex 高度分配、不用绝对定位 ===== */
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--text); display:block;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+}
+header{display:block; padding:10px 14px; border-bottom:1px solid var(--line); background:var(--panel)}
+.brand{display:flex;align-items:baseline;gap:8px;margin-right:auto;min-width:120px}
+.brand b{font-size:17px;font-weight:600;letter-spacing:.08em;color:#fff}
+.brand span{font-size:10.5px;color:var(--dim);letter-spacing:.18em}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+button{
+  font:inherit; font-size:12.5px; padding:7px 11px; border-radius:9px;
+  border:1px solid var(--line); background:var(--panel2); color:var(--text);
+  cursor:pointer; transition:.15s; white-space:nowrap;
+}
+button:active{transform:scale(.96)}
+button.primary{background:rgba(95,224,255,.14);border-color:rgba(95,224,255,.45);color:var(--accent);font-weight:600}
+button.ghost{background:transparent}
+/* 稳健布局：普通文档流，两块区域顺序排列，各自固定高度 */
+main{display:block; width:100%}
+.pane{display:block; width:100%}
+.pane.edit{
+  height:300px;
+  border-bottom:1px solid var(--line);
+}
+.pane.out{
+  height:380px;
+}
+.panehead{
+  display:block; padding:6px 12px; font-size:11px; color:var(--dim);
+  background:var(--panel); border-bottom:1px solid var(--line);
+  line-height:1.8;
+}
+.panehead > span{margin-right:8px}
+.tabs{display:inline-block; margin-left:10px}
+.tab{
+  display:inline-block; font-size:11px;padding:3px 8px;border-radius:7px;cursor:pointer;
+  color:var(--dim);border:1px solid transparent;letter-spacing:.03em;
+  white-space:nowrap; margin-right:3px;
+}
+.tab.on{color:var(--accent);background:rgba(95,224,255,.10);border-color:rgba(95,224,255,.28)}
+#code{
+  display:block; width:100%; height:262px; min-height:0; resize:none; border:0; outline:none;
+  background:var(--code); color:#D7DEEA; padding:14px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;
+  font-size:13px; line-height:1.75; tab-size:4; -webkit-text-size-adjust:100%;
+  caret-color:var(--accent);
+}
+#code::placeholder{color:#3B4657}
+.outbody{display:block; position:relative; height:340px; background:var(--code)}
+/* 同一时刻只显示一个面板，普通文档流铺满即可，不再用 absolute */
+.out{display:block; width:100%; height:100%; margin:0}
+pre.out{
+  padding:14px; overflow:auto;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:12.5px;line-height:1.8;white-space:pre-wrap;word-break:break-word;
+}
+canvas.out{display:block; width:100%; height:100%; touch-action:none}
+.out.hide{display:none}
+.outbody.modeling{height:1060px}
+#modelPanel input{background:var(--code);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:12px}
+.ln{color:var(--ok)}
+.ln.e{color:var(--err)}
+.ln.w{color:var(--warn)}
+.ln.d{color:var(--dim)}
+.kwjs{color:#C792EA}
+.strjs{color:#C3E88D}
+.numjs{color:#F78C6C}
+.cmtjs{color:#4A5568}
+.badge{font-size:10px;padding:1px 6px;border-radius:5px;background:rgba(95,224,255,.14);color:var(--accent)}
+@media (min-width:920px){
+  main{display:flex;flex-direction:row;align-items:flex-start;height:auto}
+  .pane.edit{flex:1 1 50%;width:50%;height:620px;border-bottom:0;border-right:1px solid var(--line)}
+  .pane.out{flex:1 1 50%;width:50%;height:620px}
+  #code{height:560px}
+  .outbody{height:580px}
+  .outbody.modeling{height:1080px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><b>小语</b><span>中文编程 · 三语版 v2.0</span></div>
+  <div class="btns">
+    <button class="ghost" id="btnHelp">语法</button>
+    <button class="ghost" id="btnDemo">示例</button>
+    <button class="ghost" id="btnDemo3d">3D示例</button>
+    <button class="ghost" id="btnHouse">小屋示例</button>
+    <button class="ghost" id="btnClear">清空</button>
+    <button class="primary" id="btnRun">运行 ▶</button>
+  </div>
+</header>
+
+<main>
+  <section class="pane edit">
+    <div class="panehead">
+      <span>代码</span>
+      <span class="badge" id="stat">就绪</span>
+    </div>
+    <textarea id="code" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="在这里写中文代码，点右上角「运行」"></textarea>
+  </section>
+
+  <section class="pane out">
+    <div class="panehead">
+      <span>输出</span>
+      <div class="tabs">
+        <div class="tab on" data-tab="res">运行</div>
+        <div class="tab" data-tab="js">JS</div>
+        <div class="tab" data-tab="java">Java</div>
+        <div class="tab" data-tab="cpp">C++</div>
+        <div class="tab" data-tab="three">三维</div>
+        <div class="tab" data-tab="ast">语法树</div>
+      </div>
+      <button class="ghost" id="btnCopy" style="padding:3px 9px;font-size:11px;margin-left:6px">复制</button>
+    </div>
+    <div class="outbody">
+      <pre class="out" id="outRes"><span class="ln d">尚未运行。</span></pre>
+      <pre class="out hide" id="outJs"><span class="ln d">点「运行」后显示编译结果。</span></pre>
+      <pre class="out hide" id="outJava"><span class="ln d">点「运行」后显示 Java 源码。</span></pre>
+      <pre class="out hide" id="outCpp"><span class="ln d">点「运行」后显示 C++ 源码。</span></pre>
+      <canvas id="cv3d" class="out hide" style="touch-action:none"></canvas>
+      <div id="modelPanel" class="hide" style="display:block;border-top:1px solid var(--line);padding:10px 12px;background:var(--panel)">
+        <div style="font-size:11px;color:var(--accent);letter-spacing:.1em;margin-bottom:8px">建模面板 · 填好点添加</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
+          <button class="ghost" id="mShape" style="font-size:12px;padding:6px 12px">形状：方块 ▾</button>
+          <select id="mColor" style="font-size:12px;padding:6px 8px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px">
+            <option value="青">青</option><option value="红">红</option><option value="绿">绿</option>
+            <option value="蓝">蓝</option><option value="黄">黄</option><option value="紫">紫</option>
+            <option value="橙">橙</option><option value="粉">粉</option><option value="金">金</option>
+            <option value="白">白</option><option value="黑">黑</option><option value="灰">灰</option>
+          </select>
+          <button class="primary" id="mAdd" style="font-size:12px;padding:6px 14px">＋ 添加</button>
+          <button class="ghost" id="mUndo" style="font-size:12px;padding:6px 10px">↶ 撤销</button>
+          <button class="ghost" id="mClear" style="font-size:12px;padding:6px 10px">清空</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:11px;color:var(--dim);align-items:center">
+          <span>位置 X</span><input id="mX" type="number" value="0" style="width:52px">
+          <span>Y</span><input id="mY" type="number" value="0.5" step="0.1" style="width:52px">
+          <span>Z</span><input id="mZ" type="number" value="0" style="width:52px">
+          <span style="margin-left:6px">大小</span><input id="mS" type="number" value="1" step="0.1" style="width:52px">
+          <span id="mSizeHint" style="color:var(--dim)">宽高深</span>
+        </div>
+        <div id="mList" style="font-size:11px;color:var(--dim);margin-top:8px;line-height:1.8">物体：0</div>
+        <div id="mSel" style="font-size:11px;color:var(--warn);margin-top:4px;line-height:1.8">未选中 · 在画面里点一下物体</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;font-size:11px;color:var(--dim)">
+          <span>缩放选中</span>
+          <input id="mScale" type="range" min="0.2" max="4" step="0.1" value="1" style="flex:1;min-width:100px">
+          <span id="mScaleVal">1.0×</span>
+          <button class="ghost" id="mDel" style="font-size:12px;padding:5px 10px">🗑 删除选中</button>
+        </div>
+        <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
+          <div style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim);margin-bottom:6px">
+            <span>按键移动选中物</span>
+            <span>步长</span>
+            <select id="mStep" style="font-size:11px;padding:3px 6px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px">
+              <option value="0.1">0.1</option>
+              <option value="0.5" selected>0.5</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+            </select>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;max-width:270px">
+            <button class="ghost" id="mYp" style="font-size:12px;padding:7px 0">Y＋ 上</button>
+            <button class="ghost" id="mXm" style="font-size:12px;padding:7px 0">X－ 左</button>
+            <button class="ghost" id="mYm" style="font-size:12px;padding:7px 0">Y－ 下</button>
+            <button class="ghost" id="mZp" style="font-size:12px;padding:7px 0">Z＋ 前</button>
+            <button class="ghost" id="mXp" style="font-size:12px;padding:7px 0">X＋ 右</button>
+            <button class="ghost" id="mZm" style="font-size:12px;padding:7px 0">Z－ 后</button>
+          </div>
+        </div>
+
+        <!-- 自由网格编辑 -->
+        <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
+          <div style="font-size:11px;color:var(--accent);letter-spacing:.1em;margin-bottom:6px">自由网格编辑 · Blender 式</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">
+            <button class="ghost" id="mNewMesh" style="font-size:12px;padding:6px 10px">＋ 新建网格</button>
+            <button class="primary" id="mEdit" style="font-size:12px;padding:6px 10px">进入编辑</button>
+            <button class="ghost" id="mExtrude" style="font-size:12px;padding:6px 10px">↑ 挤出面</button>
+            <button class="ghost" id="mExitEdit" style="font-size:12px;padding:6px 10px">退出编辑</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim);margin-bottom:6px">
+            <span>挤出距离</span>
+            <input id="mExtrudeD" type="number" value="0.5" step="0.1" style="width:56px">
+            <span>网格形状</span>
+            <select id="mMeshKind" style="font-size:11px;padding:3px 6px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px">
+              <option value="cube">立方体</option><option value="plane">平面</option>
+            </select>
+          </div>
+          <div id="mEditInfo" style="font-size:11px;color:var(--warn);line-height:1.8">提示：新建网格 → 进入编辑 → 拖动白点改形状 / 点面后挤出</div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
+            <button class="ghost" id="mSubdivide" style="font-size:12px;padding:6px 10px">✂ 环切细分</button>
+          </div>
+          <div style="font-size:11px;color:var(--accent);letter-spacing:.1em;margin:8px 0 6px">布尔运算 · 选两个物体</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+            <span style="color:var(--dim)">A</span>
+            <select id="mBoolA" style="font-size:11px;padding:3px 6px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px"></select>
+            <span style="color:var(--dim)">B</span>
+            <select id="mBoolB" style="font-size:11px;padding:3px 6px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px"></select>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
+            <button class="ghost" id="mUnion" style="font-size:12px;padding:6px 10px">并集 A∪B</button>
+            <button class="ghost" id="mIntersect" style="font-size:12px;padding:6px 10px">交集 A∩B</button>
+            <button class="ghost" id="mSubtract" style="font-size:12px;padding:6px 10px">差集 A－B</button>
+          </div>
+
+          <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)">
+            <div style="font-size:11px;color:var(--accent);letter-spacing:.1em;margin-bottom:6px">导出代码</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px">
+              <button class="primary" id="mExport" style="font-size:12px;padding:7px 12px">📤 导出为小语代码</button>
+              <button class="ghost" id="mCopyCode" style="font-size:12px;padding:7px 12px">复制代码</button>
+            </div>
+            <div id="mExportInfo" style="font-size:11px;color:var(--dim);margin-top:6px;line-height:1.7">导出后代码会放进上面的代码区，粘到别处运行就能重建模型</div>
+          </div>
+        </div>
+      </div>
+      <pre class="out hide" id="outAst"><span class="ln d">点「运行」后显示语法树。</span></pre>
+    </div>
+  </section>
+</main>
+
+<!-- 语法速查 -->
+<div id="help" style="display:none;position:fixed;inset:0;z-index:99;background:rgba(4,6,10,.82);backdrop-filter:blur(6px);padding:16px;overflow:auto">
+  <div style="max-width:640px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 18px 24px">
+    <div style="display:flex;align-items:center;margin-bottom:14px">
+      <b style="font-size:16px;color:#fff">小语 · 语法速查</b>
+      <button id="btnHelpClose" style="margin-left:auto;padding:6px 12px;font-size:12px">关闭</button>
+    </div>
+
+    <div style="font-size:13px;line-height:2;color:#C3CCDA">
+      <div style="color:var(--warn);margin-bottom:10px">⚠️ 关键字之间一定要用空格隔开：<code>设 血量 为 100</code></div>
+
+      <p style="color:var(--accent);margin:12px 0 6px;font-size:12px;letter-spacing:.1em">变量</p>
+      <pre style="background:var(--code);padding:10px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.7">设 血量 为 100
+设 名字 为 "小明"</pre>
+
+      <p style="color:var(--accent);margin:12px 0 6px;font-size:12px;letter-spacing:.1em">打印</p>
+      <pre style="background:var(--code);padding:10px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.7">打印 血量
+打印 "你好，" 加 名字</pre>
+
+      <p style="color:var(--accent);margin:12px 0 6px;font-size:12px;letter-spacing:.1em">条件</p>
+      <pre style="background:var(--code);padding:10px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.7">如果 血量 小于 30 则
+    打印 "危险"
+否则如果 血量 小于 60 则
+    打印 "小心"
+否则
+    打印 "还好"
+结束</pre>
+
+      <p style="color:var(--accent);margin:12px 0 6px;font-size:12px;letter-spacing:.1em">循环</p>
+      <pre style="background:var(--code);padding:10px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.7">重复 3 次
+    打印 "哈"
+结束
+
+当 计数 大于 0 时
+    设 计数 为 计数 减 1
+结束</pre>
+
+      <p style="color:var(--accent);margin:12px 0 6px;font-size:12px;letter-spacing:.1em">函数</p>
+      <pre style="background:var(--code);padding:10px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.7">定义 两倍 接收 n
+    返回 n 乘 2
+结束
+
+打印 两倍(21)</pre>
+
+      <p style="color:var(--accent);margin:12px 0 6px;font-size:12px;letter-spacing:.1em">列表</p>
+      <pre style="background:var(--code);padding:10px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.7">设 背包 为 ["木剑", "面包"]
+打印 长度(背包)
+追加(背包, "钻石")
+打印 取列表项(背包, 0)</pre>
+
+      <p style="color:var(--accent);margin:12px 0 6px;font-size:12px;letter-spacing:.1em">运算符</p>
+      <table style="width:100%;font-size:12.5px;border-collapse:collapse">
+        <tr><td style="padding:4px 0;color:var(--dim);width:100px">算术</td><td>加　减　乘　除　取余</td></tr>
+        <tr><td style="padding:4px 0;color:var(--dim)">比较</td><td>等于　不等于　大于　小于　大于等于　小于等于</td></tr>
+        <tr><td style="padding:4px 0;color:var(--dim)">逻辑</td><td>且　或　非</td></tr>
+        <tr><td style="padding:4px 0;color:var(--dim)">其他</td><td>跳出（跳出循环）　# 注释</td></tr>
+      </table>
+
+      <p style="color:var(--accent);margin:14px 0 6px;font-size:12px;letter-spacing:.1em">内置函数</p>
+      <table style="width:100%;font-size:12.5px;border-collapse:collapse">
+        <tr><td style="padding:3px 0;width:150px">长度(列表)</td><td style="color:var(--dim)">几个元素</td></tr>
+        <tr><td style="padding:3px 0">追加(列表, 值)</td><td style="color:var(--dim)">往末尾加一个</td></tr>
+        <tr><td style="padding:3px 0">取列表项(列表, i)</td><td style="color:var(--dim)">第 i 个（从 0 数）</td></tr>
+        <tr><td style="padding:3px 0">设置列表项(列表, i, 值)</td><td style="color:var(--dim)">改第 i 个</td></tr>
+        <tr><td style="padding:3px 0">随机(a, b)</td><td style="color:var(--dim)">a~b 之间的随机整数</td></tr>
+        <tr><td style="padding:3px 0">整数(x)</td><td style="color:var(--dim)">丢掉小数</td></tr>
+        <tr><td style="padding:3px 0">转文本(x)</td><td style="color:var(--dim)">变成字符串</td></tr>
+      </table>
+
+      <p style="color:var(--accent);margin:14px 0 6px;font-size:12px;letter-spacing:.1em">三种语言输出</p>
+      <p style="font-size:12.5px;color:#9AA6B8;line-height:1.9">
+        <b style="color:var(--text)">JS</b>：浏览器里直接运行。<br>
+        <b style="color:var(--text)">Java / C++</b>：生成的是<strong>源码</strong>，点「复制」拿去本地编译。<br>
+        Java/C++ 是强类型语言，小语会自动从你写的字面量推断类型：<br>
+        <code>100</code>→<code>int</code>　<code>3.14</code>→<code>double</code>　<code>"文字"</code>→<code>String</code>　<code>[...]</code>→<code>列表</code><br>
+        函数参数和返回值会从调用和 <code>返回</code> 语句推断。<br>
+        三语语义已对齐：<code>除</code> 统一为浮点除法，布尔打印统一为"真/假"。
+      </p>
+
+      <p style="font-size:12.5px;color:var(--dim);line-height:1.9">
+        <b style="color:var(--warn)">限制：</b>这是教学级翻译器，类型推断只覆盖 int / double / String / boolean / 列表，
+        复杂表达式可能推错；Java/C++ 生成的是源码，浏览器里跑不了，要复制去本地编译。
+      </p>
+
+      <p style="color:var(--accent);margin:14px 0 6px;font-size:12px;letter-spacing:.1em">三维指令（仅 JS 目标，浏览器里画）</p>
+      <pre style="background:var(--code);padding:10px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.7">三维()                          打开 3D 画布
+清场()                          清空场景
+背景("蓝色" 或 "#0B1020")      设背景色
+立方体(x, y, z, 宽, 高, 深, "颜色")
+球(x, y, z, 半径, "颜色")
+柱(x, y, z, 半径, 高, "颜色")
+视角(0, 1, 0)                   相机看向的点
+距离(13)                        相机远近
+自转(真)                        自动旋转画面</pre>
+      <p style="font-size:12px;color:#9AA6B8;line-height:1.8;margin-top:6px">
+        颜色可用：红 绿 蓝 青 黄 紫 橙 粉 白 黑 灰 金 银 棕，或 <code>#RRGGBB</code>。<br>
+        画面可以用鼠标或手指拖动旋转。<b style="color:var(--warn)">注意：三维只在浏览器（JS）里有效</b>，Java/C++ 生成的纯逻辑源码不含画面。
+      </p>
+
+      <p style="color:var(--accent);margin:14px 0 6px;font-size:12px;letter-spacing:.1em">为什么是"编译器"</p>
+      <p style="font-size:12.5px;color:#9AA6B8;line-height:1.9">
+        你的中文代码不是被"直接执行"的，而是走三段：<br>
+        <b style="color:var(--text)">① 词法分析</b>（把句子切成词）→
+        <b style="color:var(--text)">② 语法分析</b>（搭出语法树）→
+        <b style="color:var(--text)">③ 代码生成</b>（翻译成 JS）。<br>
+        点右上「生成的 JS」那个标签，就能看到你的中文被翻译成了什么。
+      </p>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   小语 XiaoYu —— 中文编程语言
+   三段式编译器：词法分析 → 语法分析 → 生成 JS
+   ========================================================= */
+
+/* ---------- 关键字表（按长度降序，保证最长匹配） ---------- */
+var KEYWORDS = [
+  '否则如果','大于等于','小于等于','不等于',
+  '否则','如果','则','结束','定义','接收','当','时','重复','次',
+  '返回','跳出','设','为','打印','真','假',
+  '且','或','非','加','减','乘','除','取余','等于','大于','小于'
+].sort(function(a,b){ return b.length - a.length; });
+
+var PUNCT = {'(':'LP','（':'LP',')':'RP','）':'RP',',':'COMMA','，':'COMMA','[':'LB','【':'LB',']':'RB','】':'RB'};
+var QUOTES = {'"':'"','"':'"',"'":"'","'":"'"};
+
+function YuError(msg, line){
+  var e = new Error(msg);
+  e.yuLine = line;
+  return e;
+}
+
+/* ================= 1. 词法分析 ================= */
+function tokenize(src){
+  var toks = [], i = 0, line = 1;
+
+  while(i < src.length){
+    var c = src[i];
+
+    if(c === '\n'){ line++; i++; continue; }
+    if(/\s/.test(c)){ i++; continue; }
+
+    /* 注释：# 或 // 到行尾 */
+    if(c === '#' || (c === '/' && src[i+1] === '/')){
+      while(i < src.length && src[i] !== '\n') i++;
+      continue;
+    }
+
+    /* 字符串 */
+    if(QUOTES[c]){
+      var close = QUOTES[c];
+      var startLine = line;
+      i++;
+      var s = '';
+      while(i < src.length && src[i] !== close){
+        if(src[i] === '\\' && i + 1 < src.length){ s += src[i+1]; i += 2; continue; }
+        if(src[i] === '\n') throw YuError('字符串跨了行，要写成一行', startLine);
+        s += src[i]; i++;
+      }
+      if(i >= src.length) throw YuError('字符串缺少收尾的引号', startLine);
+      i++;
+      toks.push({t:'STR', v:s, line:startLine});
+      continue;
+    }
+
+    /* 数字（支持 -0.5 这样的负数字面量） */
+    var numStart = i;
+    if(c === '-' && i + 1 < src.length && /[0-9]/.test(src[i+1])) i++;
+    if(/[0-9]/.test(src[i])){
+      var num = src.slice(numStart, i);
+      while(i < src.length && /[0-9.]/.test(src[i])){ num += src[i]; i++; }
+      toks.push({t:'NUM', v:parseFloat(num), line:line});
+      continue;
+    }
+    i = numStart;
+
+    /* 标点 */
+    if(PUNCT[c]){ toks.push({t:PUNCT[c], v:c, line:line}); i++; continue; }
+
+    /* 关键字 / 标识符：先切出一个「词块」，再整块判断
+       —— 这样「相加」「受伤」这类含关键字字的名字不会被拆坏
+       规则：空白、标点、引号、数字、# 都是词块边界 */
+    var word = '';
+    while(i < src.length){
+      var ch = src[i];
+      if(/\s/.test(ch)) break;
+      if(PUNCT[ch]) break;
+      if(QUOTES[ch]) break;
+      if(ch === '#') break;
+      if(/[0-9]/.test(ch)) break;
+      word += ch; i++;
+    }
+    if(word){
+      if(KEYWORDS.indexOf(word) >= 0) toks.push({t:'KW', v:word, line:line});
+      else toks.push({t:'ID', v:word, line:line});
+      continue;
+    }
+    i++; /* 防御：不认识的单字符，跳过 */
+  }
+
+  toks.push({t:'EOF', v:'', line:line});
+  return toks;
+}
+
+/* ================= 2. 语法分析 ================= */
+function parse(toks){
+  var p = 0;
+
+  function peek(){ return toks[p]; }
+  function isKW(v){ return peek().t === 'KW' && peek().v === v; }
+  function eatKW(v){ if(isKW(v)){ p++; return true; } return false; }
+  function expectKW(v){
+    if(!eatKW(v)) throw YuError('这里应该是「' + v + '」，但看到「' + (peek().v || peek().t) + '」', peek().line);
+  }
+  function expectT(t, name){
+    if(peek().t !== t) throw YuError('这里应该是' + name + '，但看到「' + (peek().v || peek().t) + '」', peek().line);
+    var x = peek(); p++; return x;
+  }
+  function expectID(){
+    return expectT('ID', '一个名字').v;
+  }
+
+  function parseProgram(){
+    var body = [];
+    while(peek().t !== 'EOF') body.push(parseStmt());
+    return body;
+  }
+
+  var STOPS = ['否则如果','否则','结束'];
+
+  function parseBlock(){
+    var body = [];
+    while(peek().t !== 'EOF'){
+      if(peek().t === 'KW' && STOPS.indexOf(peek().v) >= 0) break;
+      body.push(parseStmt());
+    }
+    return body;
+  }
+
+  function parseStmt(){
+    var tk = peek();
+
+    if(tk.t === 'KW'){
+      if(tk.v === '设'){
+        p++;
+        var name = expectID();
+        expectKW('为');
+        var e = parseExpr();
+        return {k:'let', name:name, e:e, line:tk.line};
+      }
+      if(tk.v === '打印'){
+        p++;
+        return {k:'print', e:parseExpr(), line:tk.line};
+      }
+      if(tk.v === '如果'){
+        p++;
+        var cond = parseExpr();
+        expectKW('则');
+        var then = parseBlock();
+        var elifs = [];
+        while(isKW('否则如果')){
+          p++;
+          var c2 = parseExpr();
+          expectKW('则');
+          elifs.push({cond:c2, body:parseBlock()});
+        }
+        var els = null;
+        if(eatKW('否则')) els = parseBlock();
+        expectKW('结束');
+        return {k:'if', cond:cond, then:then, elifs:elifs, els:els, line:tk.line};
+      }
+      if(tk.v === '当'){
+        p++;
+        var wc = parseExpr();
+        expectKW('时');
+        var wb = parseBlock();
+        expectKW('结束');
+        return {k:'while', cond:wc, body:wb, line:tk.line};
+      }
+      if(tk.v === '重复'){
+        p++;
+        var n = parseExpr();
+        expectKW('次');
+        var rb = parseBlock();
+        expectKW('结束');
+        return {k:'repeat', n:n, body:rb, line:tk.line};
+      }
+      if(tk.v === '定义'){
+        p++;
+        var fname = expectID();
+        var params = [];
+        if(eatKW('接收')){
+          while(peek().t === 'ID'){ params.push(peek().v); p++; }
+        }
+        var fb = parseBlock();
+        expectKW('结束');
+        return {k:'func', name:fname, params:params, body:fb, line:tk.line};
+      }
+      if(tk.v === '返回'){
+        p++;
+        return {k:'return', e:parseExpr(), line:tk.line};
+      }
+      if(tk.v === '跳出'){
+        p++;
+        return {k:'break', line:tk.line};
+      }
+    }
+
+    return {k:'exprstmt', e:parseExpr(), line:tk.line};
+  }
+
+  /* --- 表达式：优先级从低到高 --- */
+  function parseExpr(){ return parseOr(); }
+
+  function parseOr(){
+    var l = parseAnd();
+    while(isKW('或')){ p++; l = {k:'bin', op:'||', l:l, r:parseAnd()}; }
+    return l;
+  }
+  function parseAnd(){
+    var l = parseNot();
+    while(isKW('且')){ p++; l = {k:'bin', op:'&&', l:l, r:parseNot()}; }
+    return l;
+  }
+  function parseNot(){
+    if(isKW('非')){ p++; return {k:'un', op:'!', x:parseNot()}; }
+    return parseCmp();
+  }
+  function parseCmp(){
+    var OPS = {'等于':'===','不等于':'!==','大于等于':'>=','小于等于':'<=','大于':'>','小于':'<'};
+    var l = parseAdd();
+    while(peek().t === 'KW' && OPS[peek().v]){
+      var op = OPS[peek().v]; p++;
+      l = {k:'bin', op:op, l:l, r:parseAdd()};
+    }
+    return l;
+  }
+  function parseAdd(){
+    var l = parseMul();
+    while(isKW('加') || isKW('减')){
+      var op = isKW('加') ? '+' : '-'; p++;
+      l = {k:'bin', op:op, l:l, r:parseMul()};
+    }
+    return l;
+  }
+  function parseMul(){
+    var M = {'乘':'*','除':'/','取余':'%'};
+    var l = parseUnary();
+    while(peek().t === 'KW' && M[peek().v]){
+      var op = M[peek().v]; p++;
+      l = {k:'bin', op:op, l:l, r:parseUnary()};
+    }
+    return l;
+  }
+  function parseUnary(){
+    if(isKW('减')){ p++; return {k:'un', op:'-', x:parseUnary()}; }
+    if(isKW('非')){ p++; return {k:'un', op:'!', x:parseUnary()}; }
+    return parsePrimary();
+  }
+  function parsePrimary(){
+    var tk = peek();
+
+    if(tk.t === 'KW' && (tk.v === '真' || tk.v === '假')){
+      p++;
+      return {k:'bool', v: tk.v === '真'};
+    }
+
+    if(tk.t === 'NUM'){ p++; return {k:'num', v:tk.v}; }
+    if(tk.t === 'STR'){ p++; return {k:'str', v:tk.v}; }
+
+    if(tk.t === 'LP'){
+      p++;
+      var e = parseExpr();
+      expectT('RP', '右括号');
+      return e;
+    }
+
+    if(tk.t === 'LB'){
+      p++;
+      var items = [];
+      if(peek().t !== 'RB'){
+        items.push(parseExpr());
+        while(peek().t === 'COMMA'){ p++; items.push(parseExpr()); }
+      }
+      expectT('RB', '右方括号');
+      return {k:'list', items:items};
+    }
+
+    if(tk.t === 'ID'){
+      p++;
+      var name = tk.v;
+      if(peek().t === 'LP'){
+        p++;
+        var args = [];
+        if(peek().t !== 'RP'){
+          args.push(parseExpr());
+          while(peek().t === 'COMMA'){ p++; args.push(parseExpr()); }
+        }
+        expectT('RP', '右括号');
+        return {k:'call', name:name, args:args};
+      }
+      return {k:'var', name:name};
+    }
+
+    throw YuError('看不懂这一段：「' + (tk.v || tk.t) + '」', tk.line);
+  }
+
+  return parseProgram();
+}
+
+/* ================= 3. 代码生成（→ JavaScript） ================= */
+function genExpr(n){
+  switch(n.k){
+    case 'num':  return (n.v < 0 ? '(' + n.v + ')' : String(n.v));
+    case 'bool': return n.v ? 'true' : 'false';
+    case 'str':  return JSON.stringify(n.v);
+    case 'var':  return n.name;
+    case 'list': return '[' + n.items.map(genExpr).join(', ') + ']';
+    case 'un':   return '(' + n.op + genExpr(n.x) + ')';
+    case 'bin':  return '(' + genExpr(n.l) + ' ' + n.op + ' ' + genExpr(n.r) + ')';
+    case 'call': return n.name + '(' + n.args.map(genExpr).join(', ') + ')';
+  }
+  return 'null';
+}
+
+function pad(n){ var s = ''; for(var i=0;i<n;i++) s += '    '; return s; }
+
+function genStmts(list, lv){
+  var out = [];
+  for(var i=0;i<list.length;i++) out.push(genStmt(list[i], lv));
+  return out.join('\n');
+}
+
+function genBlock(list, lv){
+  return list.length ? genStmts(list, lv + 1) : pad(lv + 1) + '/* 空 */';
+}
+
+function genStmt(s, lv){
+  var I = pad(lv);
+
+  switch(s.k){
+    case 'let':
+      /* 用 var 而不是 let：块内重复「设」同一个名字时，
+         var 会复用外层变量（let 会因 TDZ 报错） */
+      return I + 'var ' + s.name + ' = ' + genExpr(s.e) + ';';
+
+    case 'print':
+      return I + '__out(' + genExpr(s.e) + ');';
+
+    case 'if': {
+      var r = I + 'if (' + genExpr(s.cond) + ') {\n' + genBlock(s.then, lv) + '\n' + I + '}';
+      for(var i=0;i<s.elifs.length;i++){
+        r += ' else if (' + genExpr(s.elifs[i].cond) + ') {\n' + genBlock(s.elifs[i].body, lv) + '\n' + I + '}';
+      }
+      if(s.els){
+        r += ' else {\n' + genBlock(s.els, lv) + '\n' + I + '}';
+      }
+      return r;
+    }
+
+    case 'while':
+      return I + 'while (' + genExpr(s.cond) + ') {\n' +
+             I + '    __guard();\n' +
+             genBlock(s.body, lv) + '\n' + I + '}';
+
+    case 'repeat': {
+      /* 循环变量带层级后缀，避免嵌套循环互相踩 */
+      var C = '__i' + lv;
+      return I + 'for (var ' + C + ' = 0; ' + C + ' < ' + genExpr(s.n) + '; ' + C + '++) {\n' +
+             I + '    __guard();\n' +
+             genBlock(s.body, lv) + '\n' + I + '}';
+    }
+
+    case 'func':
+      return I + 'function ' + s.name + '(' + s.params.join(', ') + ') {\n' +
+             genBlock(s.body, lv) + '\n' + I + '}';
+
+    case 'return':
+      return I + 'return ' + genExpr(s.e) + ';';
+
+    case 'break':
+      return I + 'break;';
+
+    case 'exprstmt':
+      return I + genExpr(s.e) + ';';
+  }
+  return I + ';';
+}
+
+function compile(ast){
+  var body = genStmts(ast, 0);
+  return '"use strict";\n' + body + '\n';
+}
+
+/* =========================================================
+   小语 · Java / C++ 代码生成器（独立模块，便于单测）
+   依赖：tokenize / parse 由主程序提供
+   ========================================================= */
+
+/* ---------- 类型推断 ---------- */
+var CMP_OPS = ['||','&&','===','!==','>=','<=','>','<'];
+
+function tyOfExpr(n, env, sigs){
+  if(!n) return 'int';
+  switch(n.k){
+    case 'num':  return Number.isInteger(n.v) ? 'int' : 'double';
+    case 'bool': return 'boolean';
+    case 'str':  return 'String';
+    case 'var':  return env[n.name] || 'int';
+    case 'list': {
+      if(!n.items.length) return 'list<int>';
+      return 'list<' + tyOfExpr(n.items[0], env, sigs) + '>';
+    }
+    case 'un':   return n.op === '!' ? 'boolean' : tyOfExpr(n.x, env, sigs);
+    case 'bin': {
+      if(CMP_OPS.indexOf(n.op) >= 0) return 'boolean';
+      if(n.op === '/') return 'double';   /* 统一成 JS 的浮点除法 */
+      var lt = tyOfExpr(n.l, env, sigs), rt = tyOfExpr(n.r, env, sigs);
+      if(n.op === '+' && (lt === 'String' || rt === 'String')) return 'String';
+      if(lt === 'double' || rt === 'double') return 'double';
+      return 'int';
+    }
+    case 'call': {
+      var name = n.name;
+      if(name === '长度' || name === '随机' || name === '整数') return 'int';
+      if(name === '转文本') return 'String';
+      if(name === '追加' || name === '设置列表项') return 'void';
+      if(name === '取列表项'){
+        var lt = tyOfExpr(n.args[0], env, sigs);
+        return isListType(lt) ? elemType(lt) : 'int';
+      }
+      var s = sigs[name];
+      return s ? s.ret : 'int';
+    }
+  }
+  return 'int';
+}
+
+function findReturnType(stmts, env, sigs){
+  if(!stmts) return null;
+  for(var i=0;i<stmts.length;i++){
+    var s = stmts[i];
+    if(s.k === 'return') return tyOfExpr(s.e, env, sigs);
+    if(s.body){ var r = findReturnType(s.body, env, sigs); if(r) return r; }
+    if(s.then){ var r2 = findReturnType(s.then, env, sigs); if(r2) return r2; }
+    if(s.els){ var r3 = findReturnType(s.els, env, sigs); if(r3) return r3; }
+    if(s.elifs){
+      for(var j=0;j<s.elifs.length;j++){
+        var r4 = findReturnType(s.elifs[j].body, env, sigs);
+        if(r4) return r4;
+      }
+    }
+  }
+  return null;
+}
+
+function collectTypes(ast){
+  var env = {};
+  var sigs = {};
+
+  /* 第 0 遍：先登记所有函数（返回类型待定） */
+  for(var i=0;i<ast.length;i++){
+    var s = ast[i];
+    if(s.k === 'func'){
+      sigs[s.name] = {
+        params: s.params.slice(),
+        ptypes: s.params.map(function(){ return 'int'; }),
+        ret: 'void',
+        node: s
+      };
+    }
+  }
+
+  /* 第 1 遍：推断函数返回类型（参数先按 int） */
+  Object.keys(sigs).forEach(function(name){
+    var f = sigs[name];
+    var fe = {};
+    Object.keys(env).forEach(function(k){ fe[k] = env[k]; });
+    f.params.forEach(function(p){ fe[p] = 'int'; });
+    (function scan(list, e){
+      for(var i=0;i<list.length;i++){
+        var st = list[i];
+        if(st.k === 'let') e[st.name] = tyOfExpr(st.e, e, sigs);
+      }
+    })(f.node.body, fe);
+    var rt = findReturnType(f.node.body, fe, sigs);
+    if(rt) f.ret = rt;
+    f._env = fe;
+  });
+
+  /* 第 2 遍：推断顶层变量类型（此时函数返回类型已经知道） */
+  for(var i=0;i<ast.length;i++){
+    var st0 = ast[i];
+    if(st0.k === 'let') env[st0.name] = tyOfExpr(st0.e, env, sigs);
+  }
+
+  /* 第三遍：从调用点修正参数类型 */
+  function walkExpr(n, e){
+    if(!n) return;
+    if(n.k === 'call'){
+      var sig = sigs[n.name];
+      if(sig){
+        for(var i=0;i<n.args.length && i<sig.ptypes.length;i++){
+          var at = tyOfExpr(n.args[i], e, sigs);
+          if(at && at !== sig.ptypes[i] && sig.ptypes[i] === 'int') sig.ptypes[i] = at;
+        }
+      }
+      n.args.forEach(function(a){ walkExpr(a, e); });
+    }
+    ['l','r','x','e'].forEach(function(k){ if(n[k]) walkExpr(n[k], e); });
+    if(n.items) n.items.forEach(function(x){ walkExpr(x, e); });
+  }
+  function walkStmts(list, e){
+    for(var i=0;i<list.length;i++){
+      var st = list[i];
+      if(st.e) walkExpr(st.e, e);
+      if(st.n) walkExpr(st.n, e);
+      if(st.cond) walkExpr(st.cond, e);
+      if(st.body) walkStmts(st.body, e);
+      if(st.then) walkStmts(st.then, e);
+      if(st.els) walkStmts(st.els, e);
+      if(st.elifs) st.elifs.forEach(function(x){ walkExpr(x.cond, e); walkStmts(x.body, e); });
+    }
+  }
+  walkStmts(ast, env);
+
+  /* 第四遍：参数类型更新后重算返回类型 */
+  Object.keys(sigs).forEach(function(name){
+    var f = sigs[name], fe = {};
+    Object.keys(env).forEach(function(k){ fe[k] = env[k]; });
+    f.params.forEach(function(p, i){ fe[p] = f.ptypes[i]; });
+    (function scan(list, e){
+      for(var i=0;i<list.length;i++){
+        var st = list[i];
+        if(st.k === 'let') e[st.name] = tyOfExpr(st.e, e, sigs);
+      }
+    })(f.node.body, fe);
+    var rt = findReturnType(f.node.body, fe, sigs);
+    if(rt) f.ret = rt;
+  });
+
+  /* 第 5 遍：参数类型更新后重算顶层变量类型 */
+  for(var i=0;i<ast.length;i++){
+    var st5 = ast[i];
+    if(st5.k === 'let') env[st5.name] = tyOfExpr(st5.e, env, sigs);
+  }
+
+  return { env: env, sigs: sigs };
+}
+
+/* ---------- 公共表达式工具 ---------- */
+function convOp(op){
+  if(op === '===') return '==';
+  if(op === '!==') return '!=';
+  return op;
+}
+
+function isListType(t){ return t.indexOf('list<') === 0; }
+function elemType(t){ return t.slice(5, -1); }
+
+/* ================= Java 生成器 ================= */
+function jType(t){
+  if(t === 'void') return 'void';
+  if(t === 'String') return 'String';
+  if(t === 'boolean') return 'boolean';
+  if(t === 'double') return 'double';
+  if(isListType(t)) return 'java.util.ArrayList<' + jType(elemType(t)) + '>';
+  return 'int';
+}
+
+function genJExpr(n, env, sigs){
+  if(!n) return '';
+  switch(n.k){
+    case 'num': return String(n.v);
+    case 'bool': return n.v ? 'true' : 'false';
+    case 'str': return JSON.stringify(n.v);
+    case 'var': return n.name;
+    case 'un':  return '(' + n.op + genJExpr(n.x, env, sigs) + ')';
+    case 'bin': {
+      if(n.op === '/'){
+        return '(((double)(' + genJExpr(n.l, env, sigs) + ')) / ((double)(' + genJExpr(n.r, env, sigs) + ')))';
+      }
+      return '(' + genJExpr(n.l, env, sigs) + ' ' + convOp(n.op) + ' ' + genJExpr(n.r, env, sigs) + ')';
+    }
+    case 'list': {
+      var t = tyOfExpr(n, env, sigs);
+      var jt = jType(t);
+      if(!n.items.length) return 'new ' + jt + '()';
+      var vals = n.items.map(function(x){ return genJExpr(x, env, sigs); }).join(', ');
+      return 'new ' + jt + '(java.util.Arrays.asList(' + vals + '))';
+    }
+    case 'call': {
+      var name = n.name;
+      var a = n.args;
+      if(name === '长度')   return '(' + genJExpr(a[0], env, sigs) + '.size())';
+      if(name === '追加')   return genJExpr(a[0], env, sigs) + '.add(' + genJExpr(a[1], env, sigs) + ')';
+      if(name === '取列表项') return genJExpr(a[0], env, sigs) + '.get(' + genJExpr(a[1], env, sigs) + ')';
+      if(name === '设置列表项') return genJExpr(a[0], env, sigs) + '.set(' + genJExpr(a[1], env, sigs) + ', ' + genJExpr(a[2], env, sigs) + ')';
+      if(name === '随机')   return '(' + genJExpr(a[0], env, sigs) + ' + (int)(Math.random() * (' + genJExpr(a[1], env, sigs) + ' - ' + genJExpr(a[0], env, sigs) + ' + 1)))';
+      if(name === '整数')   return '((int)(' + genJExpr(a[0], env, sigs) + '))';
+      if(name === '转文本') return '(String.valueOf(' + genJExpr(a[0], env, sigs) + '))';
+      return name + '(' + a.map(function(x){ return genJExpr(x, env, sigs); }).join(', ') + ')';
+    }
+  }
+  return '';
+}
+
+function genJStmts(list, lv, ctx){
+  var I = pad(lv), out = [];
+  for(var i=0;i<list.length;i++){
+    var s = list[i];
+    switch(s.k){
+      case 'let': {
+        var t = tyOfExpr(s.e, ctx.env, ctx.sigs);
+        var e = genJExpr(s.e, ctx.env, ctx.sigs);
+        if(ctx.declared[s.name]){
+          out.push(I + s.name + ' = ' + e + ';');
+        }else{
+          out.push(I + jType(t) + ' ' + s.name + ' = ' + e + ';');
+          ctx.declared[s.name] = true;
+        }
+        break;
+      }
+      case 'print': {
+        var t0 = tyOfExpr(s.e, ctx.env, ctx.sigs);
+        var e0 = genJExpr(s.e, ctx.env, ctx.sigs);
+        if(t0 === 'boolean') e0 = '(' + e0 + ' ? "真" : "假")';
+        out.push(I + '__out(' + e0 + ');');
+        break;
+      }
+      case 'if': {
+        var r = I + 'if (' + genJExpr(s.cond, ctx.env, ctx.sigs) + ') {\n' + genJStmts(s.then, lv+1, ctx) + '\n' + I + '}';
+        for(var j=0;j<s.elifs.length;j++){
+          r += ' else if (' + genJExpr(s.elifs[j].cond, ctx.env, ctx.sigs) + ') {\n' + genJStmts(s.elifs[j].body, lv+1, ctx) + '\n' + I + '}';
+        }
+        if(s.els) r += ' else {\n' + genJStmts(s.els, lv+1, ctx) + '\n' + I + '}';
+        out.push(r);
+        break;
+      }
+      case 'while':
+        out.push(I + 'while (' + genJExpr(s.cond, ctx.env, ctx.sigs) + ') {\n' + genJStmts(s.body, lv+1, ctx) + '\n' + I + '}');
+        break;
+      case 'repeat': {
+        var C = '__i' + lv;
+        out.push(I + 'for (int ' + C + ' = 0; ' + C + ' < ' + genJExpr(s.n, ctx.env, ctx.sigs) + '; ' + C + '++) {\n' + genJStmts(s.body, lv+1, ctx) + '\n' + I + '}');
+        break;
+      }
+      case 'return':
+        out.push(I + 'return ' + genJExpr(s.e, ctx.env, ctx.sigs) + ';');
+        break;
+      case 'break':
+        out.push(I + 'break;');
+        break;
+      case 'exprstmt':
+        out.push(I + genJExpr(s.e, ctx.env, ctx.sigs) + ';');
+        break;
+    }
+  }
+  return out.join('\n');
+}
+
+function compileJava(ast){
+  var info = collectTypes(ast);
+  var funcs = [], mains = [];
+
+  for(var i=0;i<ast.length;i++){
+    var s = ast[i];
+    if(s.k === 'func'){
+      var sig = info.sigs[s.name];
+      var params = sig.params.map(function(p, k){ return jType(sig.ptypes[k]) + ' ' + p; }).join(', ');
+      var ctx = { env: {}, sigs: info.sigs, declared: {} };
+      Object.keys(info.env).forEach(function(k){ ctx.env[k] = info.env[k]; });
+      sig.params.forEach(function(p, k){ ctx.env[p] = sig.ptypes[k]; ctx.declared[p] = true; });
+      funcs.push('    static ' + jType(sig.ret) + ' ' + s.name + '(' + params + ') {\n' +
+                 genJStmts(s.body, 2, ctx) + '\n    }');
+    }else{
+      var ctx2 = { env: info.env, sigs: info.sigs, declared: {} };
+      mains.push(genJStmts([s], 2, ctx2));
+    }
+  }
+
+  /* 每个顶层语句都重建 ctx 会重复声明，改为统一 ctx */
+  var mainCtx = { env: info.env, sigs: info.sigs, declared: {} };
+  var mainBody = genJStmts(ast.filter(function(s){ return s.k !== 'func'; }), 2, mainCtx);
+
+  return [
+    'import java.util.ArrayList;',
+    '',
+    'public class Main {',
+    '    static void __out(Object... a) {',
+    '        StringBuilder sb = new StringBuilder();',
+    '        for (int i = 0; i < a.length; i++) {',
+    '            if (i > 0) sb.append(" ");',
+    '            sb.append(a[i]);',
+    '        }',
+    '        System.out.println(sb);',
+    '    }',
+    '',
+    funcs.join('\n\n'),
+    '',
+    '    public static void main(String[] args) {',
+    mainBody,
+    '    }',
+    '}',
+    ''
+  ].join('\n');
+}
+
+/* ================= C++ 生成器 ================= */
+function cppType(t){
+  if(t === 'void') return 'void';
+  if(t === 'String') return 'std::string';
+  if(t === 'boolean') return 'bool';
+  if(t === 'double') return 'double';
+  if(isListType(t)) return 'std::vector<' + cppType(elemType(t)) + '>';
+  return 'int';
+}
+
+function genCExpr(n, env, sigs){
+  if(!n) return '';
+  switch(n.k){
+    case 'num': return String(n.v);
+    case 'bool': return n.v ? 'true' : 'false';
+    case 'str': return 'std::string("' + String(n.v).replace(/\\/g,'\\\\').replace(/"/g,'\\"') + '")';
+    case 'var': return n.name;
+    case 'un':  return '(' + n.op + genCExpr(n.x, env, sigs) + ')';
+    case 'bin': {
+      if(n.op === '/'){
+        return '(((double)(' + genCExpr(n.l, env, sigs) + ')) / ((double)(' + genCExpr(n.r, env, sigs) + ')))';
+      }
+      if(n.op === '+'){
+        var lt0 = tyOfExpr(n.l, env, sigs), rt0 = tyOfExpr(n.r, env, sigs);
+        var L0 = genCExpr(n.l, env, sigs), R0 = genCExpr(n.r, env, sigs);
+        /* C++ 不支持 std::string + 数字，要显式转成字符串 */
+        if(lt0 === 'String' && rt0 !== 'String') R0 = 'std::to_string(' + R0 + ')';
+        if(rt0 === 'String' && lt0 !== 'String') L0 = 'std::to_string(' + L0 + ')';
+        return '(' + L0 + ' + ' + R0 + ')';
+      }
+      return '(' + genCExpr(n.l, env, sigs) + ' ' + convOp(n.op) + ' ' + genCExpr(n.r, env, sigs) + ')';
+    }
+    case 'list': {
+      var t = tyOfExpr(n, env, sigs);
+      var ct = cppType(t);
+      if(!n.items.length) return ct + '()';
+      return ct + '{' + n.items.map(function(x){ return genCExpr(x, env, sigs); }).join(', ') + '}';
+    }
+    case 'call': {
+      var name = n.name, a = n.args;
+      if(name === '长度') return '(' + genCExpr(a[0], env, sigs) + '.size())';
+      if(name === '追加') return genCExpr(a[0], env, sigs) + '.push_back(' + genCExpr(a[1], env, sigs) + ')';
+      if(name === '取列表项') return genCExpr(a[0], env, sigs) + '[' + genCExpr(a[1], env, sigs) + ']';
+      if(name === '设置列表项') return '(' + genCExpr(a[0], env, sigs) + '[' + genCExpr(a[1], env, sigs) + '] = ' + genCExpr(a[2], env, sigs) + ')';
+      if(name === '随机') return '(' + genCExpr(a[0], env, sigs) + ' + std::rand() % (' + genCExpr(a[1], env, sigs) + ' - ' + genCExpr(a[0], env, sigs) + ' + 1))';
+      if(name === '整数') return '(int)(' + genCExpr(a[0], env, sigs) + ')';
+      if(name === '转文本') return '(std::to_string(' + genCExpr(a[0], env, sigs) + '))';
+      return name + '(' + a.map(function(x){ return genCExpr(x, env, sigs); }).join(', ') + ')';
+    }
+  }
+  return '';
+}
+
+function genCStmts(list, lv, ctx){
+  var I = pad(lv), out = [];
+  for(var i=0;i<list.length;i++){
+    var s = list[i];
+    switch(s.k){
+      case 'let': {
+        var t = tyOfExpr(s.e, ctx.env, ctx.sigs);
+        var e = genCExpr(s.e, ctx.env, ctx.sigs);
+        if(ctx.declared[s.name]) out.push(I + s.name + ' = ' + e + ';');
+        else { out.push(I + cppType(t) + ' ' + s.name + ' = ' + e + ';'); ctx.declared[s.name] = true; }
+        break;
+      }
+      case 'print': {
+        var tc = tyOfExpr(s.e, ctx.env, ctx.sigs);
+        var ec = genCExpr(s.e, ctx.env, ctx.sigs);
+        if(tc === 'boolean') ec = '(' + ec + ' ? "真" : "假")';
+        out.push(I + 'std::cout << ' + ec + ' << std::endl;');
+        break;
+      }
+      case 'if': {
+        var r = I + 'if (' + genCExpr(s.cond, ctx.env, ctx.sigs) + ') {\n' + genCStmts(s.then, lv+1, ctx) + '\n' + I + '}';
+        for(var j=0;j<s.elifs.length;j++){
+          r += ' else if (' + genCExpr(s.elifs[j].cond, ctx.env, ctx.sigs) + ') {\n' + genCStmts(s.elifs[j].body, lv+1, ctx) + '\n' + I + '}';
+        }
+        if(s.els) r += ' else {\n' + genCStmts(s.els, lv+1, ctx) + '\n' + I + '}';
+        out.push(r);
+        break;
+      }
+      case 'while':
+        out.push(I + 'while (' + genCExpr(s.cond, ctx.env, ctx.sigs) + ') {\n' + genCStmts(s.body, lv+1, ctx) + '\n' + I + '}');
+        break;
+      case 'repeat': {
+        var C = '__i' + lv;
+        out.push(I + 'for (int ' + C + ' = 0; ' + C + ' < ' + genCExpr(s.n, ctx.env, ctx.sigs) + '; ' + C + '++) {\n' + genCStmts(s.body, lv+1, ctx) + '\n' + I + '}');
+        break;
+      }
+      case 'return':
+        out.push(I + 'return ' + genCExpr(s.e, ctx.env, ctx.sigs) + ';');
+        break;
+      case 'break':
+        out.push(I + 'break;');
+        break;
+      case 'exprstmt':
+        out.push(I + genCExpr(s.e, ctx.env, ctx.sigs) + ';');
+        break;
+    }
+  }
+  return out.join('\n');
+}
+
+function compileCpp(ast){
+  var info = collectTypes(ast);
+  var funcs = [];
+
+  for(var i=0;i<ast.length;i++){
+    var s = ast[i];
+    if(s.k === 'func'){
+      var sig = info.sigs[s.name];
+      var params = sig.params.map(function(p, k){ return cppType(sig.ptypes[k]) + ' ' + p; }).join(', ');
+      var ctx = { env: {}, sigs: info.sigs, declared: {} };
+      Object.keys(info.env).forEach(function(k){ ctx.env[k] = info.env[k]; });
+      sig.params.forEach(function(p, k){ ctx.env[p] = sig.ptypes[k]; ctx.declared[p] = true; });
+      funcs.push(cppType(sig.ret) + ' ' + s.name + '(' + params + ') {\n' + genCStmts(s.body, 1, ctx) + '\n}');
+    }
+  }
+
+  var mainCtx = { env: info.env, sigs: info.sigs, declared: {} };
+  var mainBody = genCStmts(ast.filter(function(s){ return s.k !== 'func'; }), 1, mainCtx);
+
+  return [
+    '#include <iostream>',
+    '#include <string>',
+    '#include <vector>',
+    '#include <cstdlib>',
+    '',
+    funcs.join('\n\n'),
+    '',
+    'int main() {',
+    mainBody,
+    '    return 0;',
+    '}',
+    ''
+  ].join('\n');
+}
+
+/* =========================================================
+   小语 3D 引擎 —— 纯 WebGL，无外部依赖
+   提供：立方体 / 球 / 圆柱、颜色、光照、轨道相机、动画
+   ========================================================= */
+/* =========================================================
+   小语 3D 引擎 —— 纯 WebGL，无外部依赖
+   提供：立方体 / 球 / 圆柱、颜色、光照、轨道相机、动画
+   ========================================================= */
+/* =========================================================
+   小语 3D 引擎 —— 纯 WebGL，无外部依赖
+   提供：立方体 / 球 / 圆柱、颜色、光照、轨道相机、动画
+   ========================================================= */
+/* =========================================================
+   小语 3D 引擎 —— 纯 WebGL，无外部依赖
+   提供：立方体 / 球 / 圆柱、颜色、光照、轨道相机、动画
+   ========================================================= */
+/* =========================================================
+   小语 3D 引擎 —— 纯 WebGL，无外部依赖
+   提供：立方体 / 球 / 圆柱、颜色、光照、轨道相机、动画
+   ========================================================= */
+/* =========================================================
+   小语 3D 引擎 —— 纯 WebGL，无外部依赖
+   提供：立方体 / 球 / 圆柱、颜色、光照、轨道相机、动画
+   ========================================================= */
+/* =========================================================
+   小语 3D 引擎 —— 纯 WebGL，无外部依赖
+   提供：立方体 / 球 / 圆柱、颜色、光照、轨道相机、动画
+   ========================================================= */
+/* =========================================================
+   小语 3D 引擎 —— 纯 WebGL，无外部依赖
+   提供：立方体 / 球 / 圆柱、颜色、光照、轨道相机、动画
+   ========================================================= */
+var X3D = (function(){
+
+  /* ---------- 颜色表 ---------- */
+  var COLORS = {
+    '红':[0.91,0.20,0.24], '绿':[0.24,0.78,0.40], '蓝':[0.22,0.48,1.0],
+    '青':[0.24,0.88,0.93], '黄':[1.0,0.82,0.20], '紫':[0.68,0.36,0.94],
+    '橙':[1.0,0.55,0.18], '粉':[1.0,0.44,0.68], '白':[0.92,0.94,0.98],
+    '黑':[0.10,0.11,0.14], '灰':[0.48,0.52,0.60], '金':[1.0,0.84,0.28],
+    '银':[0.76,0.80,0.86], '棕':[0.55,0.34,0.20], '默认':[0.37,0.88,1.0]
+  };
+  /* RGB → 颜色名 或 #RRGGBB（导出用） */
+  function rgbToName(c){
+    if(!c) return '默认';
+    var keys=Object.keys(COLORS);
+    for(var i=0;i<keys.length;i++){
+      var k=COLORS[keys[i]];
+      if(Math.abs(k[0]-c[0])<0.02&&Math.abs(k[1]-c[1])<0.02&&Math.abs(k[2]-c[2])<0.02) return keys[i];
+    }
+    var h=[0,1,2].map(function(i){
+      var v=Math.max(0,Math.min(255,Math.round(c[i]*255)));
+      return ('0'+v.toString(16)).slice(-2);
+    }).join('');
+    return '#'+h;
+  }
+  function fmtNum(v){ return String(Number(Number(v).toFixed(3))); }
+
+  /* 把场景导出为小语中文指令代码 */
+  function exportCode(scene, camera){
+    var L=[
+      '# ===== 建模面板导出 · 小语 3D 代码 =====',
+      '# 复制到代码区，点运行即可重建模型',
+      '',
+      '三维()','背景("#0B1020")','清场()',''
+    ];
+    for(var i=0;i<scene.length;i++){
+      var o=scene[i], c=rgbToName(o.color);
+      if(o.mesh){
+        /* 网格：把物体变换烘焙进顶点，保证导出后位置一致 */
+        var vs=o.mesh.verts.map(function(v){
+          var ry=o.ry||0, cc=Math.cos(ry), ss=Math.sin(ry);
+          var lx=v[0]*o.sx, ly=v[1]*o.sy, lz=v[2]*o.sz;
+          var wx=o.x+lx*cc+lz*ss, wy=o.y+ly, wz=o.z-lx*ss+lz*cc;
+          return '['+fmtNum(wx)+','+fmtNum(wy)+','+fmtNum(wz)+']';
+        }).join(',');
+        var fs=o.mesh.faces.map(function(f){ return '['+f.join(',')+']'; }).join(',');
+        L.push('网格数据(['+vs+'], ['+fs+'], "'+c+'")');
+      }else if(o.type==='sphere'){
+        L.push('球('+fmtNum(o.x)+', '+fmtNum(o.y)+', '+fmtNum(o.z)+', '+fmtNum(o.sx/2)+', "'+c+'")');
+      }else if(o.type==='cylinder'){
+        L.push('柱('+fmtNum(o.x)+', '+fmtNum(o.y)+', '+fmtNum(o.z)+', '+fmtNum(o.sx/2)+', '+fmtNum(o.sy)+', "'+c+'")');
+      }else{
+        L.push('立方体('+fmtNum(o.x)+', '+fmtNum(o.y)+', '+fmtNum(o.z)+', '+
+               fmtNum(o.sx)+', '+fmtNum(o.sy)+', '+fmtNum(o.sz)+', "'+c+'")');
+      }
+    }
+    L.push('');
+    if(camera){
+      L.push('视角('+fmtNum(camera.target[0])+', '+fmtNum(camera.target[1])+', '+fmtNum(camera.target[2])+')');
+      L.push('距离('+fmtNum(camera.dist)+')');
+    }
+    L.push('自转(真)');
+    L.push('');
+    L.push('打印 "已载入 '+scene.length+' 个物体"');
+    return L.join('\n');
+  }
+
+  function color(v){
+    if(v==null) return COLORS['默认'];
+    if(typeof v === 'string'){
+      if(v.charAt(0) === '#'){
+        var h = v.slice(1);
+        if(h.length===3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+        var n = parseInt(h,16);
+        if(!isNaN(n)) return [((n>>16)&255)/255,((n>>8)&255)/255,(n&255)/255];
+      }
+      return COLORS[v] || COLORS['默认'];
+    }
+    if(Array.isArray(v) && v.length>=3) return [v[0],v[1],v[2]];
+    return COLORS['默认'];
+  }
+
+  /* ---------- 矩阵（列主序） ---------- */
+  function mul(a,b){
+    var o=new Float32Array(16);
+    for(var c=0;c<4;c++) for(var r=0;r<4;r++){
+      var s=0; for(var k=0;k<4;k++) s+=a[k*4+r]*b[c*4+k];
+      o[c*4+r]=s;
+    }
+    return o;
+  }
+  function perspective(fov,asp,n,f){
+    var t=1/Math.tan(fov/2), o=new Float32Array(16);
+    o[0]=t/asp; o[5]=t; o[10]=(f+n)/(n-f); o[11]=-1; o[14]=2*f*n/(n-f);
+    return o;
+  }
+  function lookAt(eye,ctr,up){
+    var z=norm([eye[0]-ctr[0],eye[1]-ctr[1],eye[2]-ctr[2]]);
+    var x=norm(cross(up,z));
+    var y=cross(z,x);
+    return new Float32Array([
+      x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0,
+      -(x[0]*eye[0]+x[1]*eye[1]+x[2]*eye[2]),
+      -(y[0]*eye[0]+y[1]*eye[1]+y[2]*eye[2]),
+      -(z[0]*eye[0]+z[1]*eye[1]+z[2]*eye[2]), 1
+    ]);
+  }
+  function norm(v){var l=Math.hypot(v[0],v[1],v[2])||1;return [v[0]/l,v[1]/l,v[2]/l];}
+  function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
+  function model(x,y,z,sx,sy,sz,ry){
+    var c=Math.cos(ry||0), s=Math.sin(ry||0);
+    return new Float32Array([
+      c*sx,0,-s*sx,0,  0,sy,0,0,  s*sz,0,c*sz,0,  x,y,z,1
+    ]);
+  }
+
+  /* ---------- 可编辑网格 ----------
+     网格 = { verts:[[x,y,z],...], faces:[[顶点下标...],...] }
+     与预置几何体不同，顶点可被拖动、面可被挤出 */
+  function cubeMesh(){
+    var v=[
+      [-.5,-.5,-.5],[.5,-.5,-.5],[.5,.5,-.5],[-.5,.5,-.5],
+      [-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]
+    ];
+    var f=[
+      [4,5,6,7],[1,0,3,2],[0,4,7,3],[5,1,2,6],[3,7,6,2],[0,1,5,4]
+    ];
+    return {verts:v,faces:f};
+  }
+  function planeMesh(){
+    return {verts:[[-1,0,-1],[1,0,-1],[1,0,1],[-1,0,1]],faces:[[0,1,2,3]]};
+  }
+
+  /* 面法线（取前三个顶点叉积） */  function faceNormal(m, f){
+    var a=m.verts[f[0]], b=m.verts[f[1]], c=m.verts[f[2]];
+    var u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]], v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];
+    var n=[u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0]];
+    var l=Math.hypot(n[0],n[1],n[2])||1;
+    return [n[0]/l,n[1]/l,n[2]/l];
+  }
+
+  /* 网格 → 展开的三角面顶点+法线（供 GPU 用） */
+  function meshToArrays(m){
+    var p=[],n=[];
+    for(var i=0;i<m.faces.length;i++){
+      var f=m.faces[i];
+      if(f.length<3) continue;
+      var nn=faceNormal(m,f);
+      for(var k=1;k<f.length-1;k++){
+        [f[0],f[k],f[k+1]].forEach(function(idx){
+          var v=m.verts[idx];
+          p.push(v[0],v[1],v[2]); n.push(nn[0],nn[1],nn[2]);
+        });
+      }
+    }
+    return {p:new Float32Array(p),n:new Float32Array(n)};
+  }
+
+  /* 由世界坐标 AABB 生成一个盒网格（局部坐标以中心为原点，靠物体位置/缩放定位） */
+  function boxMeshFromAABB(lo,hi, center){
+    var v=[
+      [-.5,-.5,-.5],[.5,-.5,-.5],[.5,.5,-.5],[-.5,.5,-.5],
+      [-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]
+    ];
+    return {
+      verts:v,
+      faces:[[4,5,6,7],[1,0,3,2],[0,4,7,3],[5,1,2,6],[3,7,6,2],[0,1,5,4]],
+      box:{lo:lo,hi:hi,center:center}
+    };
+  }
+  /* 判断网格是否为轴对齐盒体（8顶点6四边形） */
+  function isBoxMesh(m){ return m && m.verts.length===8 && m.faces.length===6; }
+  /* 取物体的世界 AABB */
+  function objectAABB(o){
+    var bb = o.mesh ? null : null;
+    /* 预置几何体：用 sx/sy/sz 和位置 */
+    if(!o.mesh){
+      var hx=o.sx/2, hy=o.sy/2, hz=o.sz/2;
+      return {lo:[o.x-hx,o.y-hy,o.z-hz], hi:[o.x+hx,o.y+hy,o.z+hz]};
+    }
+    /* 网格：遍历顶点 */
+    var lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
+    for(var i=0;i<o.mesh.verts.length;i++){
+      for(var a=0;a<3;a++){
+        var sc=(a===0?o.sx:(a===1?o.sy:o.sz)), ps=(a===0?o.x:(a===1?o.y:o.z));
+        var w=o.mesh.verts[i][a]*sc+ps;
+        if(w<lo[a])lo[a]=w; if(w>hi[a])hi[a]=w;
+      }
+    }
+    return {lo:lo,hi:hi};
+  }
+  /* 把一组 AABB 合并成尽量少的大盒（贪心：逐个尝试沿各轴粘连） */
+  function mergeBoxes(boxes){
+    var list=boxes.slice();
+    var changed=true;
+    while(changed){
+      changed=false;
+      for(var i=0;i<list.length&&!changed;i++){
+        for(var j=i+1;j<list.length&&!changed;j++){
+          var a=list[i],b=list[j];
+          /* 判断能否合并成一个盒（两盒在某个轴相邻，另两轴完全一致） */
+          for(var ax=0;ax<3&&!changed;ax++){
+            var o1=(ax+1)%3, o2=(ax+2)%3;
+            var same=true;
+            [o1,o2].forEach(function(k){
+              if(Math.abs(a.lo[k]-b.lo[k])>1e-6||Math.abs(a.hi[k]-b.hi[k])>1e-6) same=false;
+            });
+            if(!same) continue;
+            var touch=Math.abs(a.hi[ax]-b.lo[ax])<1e-6 || Math.abs(b.hi[ax]-a.lo[ax])<1e-6;
+            if(!touch) continue;
+            var lo=[],hi=[];
+            for(var k=0;k<3;k++){lo[k]=Math.min(a.lo[k],b.lo[k]);hi[k]=Math.max(a.hi[k],b.hi[k]);}
+            list[i]={lo:lo,hi:hi};
+            list.splice(j,1);
+            changed=true;
+          }
+        }
+      }
+    }
+    return list;
+  }
+
+  /* 细分网格（环切加线）：每条边取中点并去重，每个面拆成若干小面 */
+  function subdivideMesh(m){
+    var verts=m.verts.slice();
+    var midCache={};
+    function mid(a,b){
+      var key = a<b ? (a+'_'+b) : (b+'_'+a);
+      if(midCache[key]!==undefined) return midCache[key];
+      var va=m.verts[a], vb=m.verts[b];
+      verts.push([(va[0]+vb[0])/2,(va[1]+vb[1])/2,(va[2]+vb[2])/2]);
+      midCache[key]=verts.length-1;
+      return verts.length-1;
+    }
+    var faces=[];
+    for(var i=0;i<m.faces.length;i++){
+      var f=m.faces[i], n=f.length;
+      var ms=[];
+      for(var k=0;k<n;k++) ms.push(mid(f[k], f[(k+1)%n]));
+      if(n===4){
+        /* 四边形 → 4 个四边形（中心点用对角中点平均） */
+        var c=[0,0,0];
+        for(var a=0;a<3;a++) c[a]=(m.verts[f[0]][a]+m.verts[f[1]][a]+m.verts[f[2]][a]+m.verts[f[3]][a])/4;
+        verts.push(c); var ci=verts.length-1;
+        faces.push([f[0],ms[0],ci,ms[3]]);
+        faces.push([ms[0],f[1],ms[1],ci]);
+        faces.push([ci,ms[1],f[2],ms[2]]);
+        faces.push([ms[3],ci,ms[2],f[3]]);
+      }else if(n===3){
+        faces.push([f[0],ms[0],ms[2]]);
+        faces.push([ms[0],f[1],ms[1]]);
+        faces.push([ms[2],ms[1],f[2]]);
+        faces.push([ms[0],ms[1],ms[2]]);
+      }else{
+        /* 多边形先按中点环切一圈 */
+        var ring=[];
+        for(var k=0;k<n;k++) ring.push(f[k],ms[k]);
+        faces.push(ring);
+      }
+    }
+    return {verts:verts,faces:faces};
+  }
+
+  /* ---------- 几何体 ---------- */
+  function cubeGeo(){
+    var p=[],n=[];
+    function face(a,b,c,d,nn){
+      [a,b,c, a,c,d].forEach(function(v){p.push(v[0],v[1],v[2]);n.push(nn[0],nn[1],nn[2]);});
+    }
+    face([-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5],[0,0,1]);
+    face([.5,-.5,-.5],[-.5,-.5,-.5],[-.5,.5,-.5],[.5,.5,-.5],[0,0,-1]);
+    face([-.5,.5,.5],[.5,.5,.5],[.5,.5,-.5],[-.5,.5,-.5],[0,1,0]);
+    face([-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5],[-.5,-.5,.5],[0,-1,0]);
+    face([.5,-.5,.5],[.5,-.5,-.5],[.5,.5,-.5],[.5,.5,.5],[1,0,0]);
+    face([-.5,-.5,-.5],[-.5,-.5,.5],[-.5,.5,.5],[-.5,.5,-.5],[-1,0,0]);
+    return {p:new Float32Array(p),n:new Float32Array(n)};
+  }
+  function sphereGeo(lat,lon){
+    lat=lat||12; lon=lon||18;
+    var p=[],n=[];
+    for(var i=0;i<lat;i++) for(var j=0;j<lon;j++){
+      function pt(a,b){var th=a*Math.PI/lat, ph=b*2*Math.PI/lon;
+        return [Math.sin(th)*Math.cos(ph),Math.cos(th),Math.sin(th)*Math.sin(ph)];}
+      var a=pt(i,j),b=pt(i+1,j),c=pt(i+1,j+1),d=pt(i,j+1);
+      [a,b,c,a,c,d].forEach(function(v){p.push(v[0]*.5,v[1]*.5,v[2]*.5);n.push(v[0],v[1],v[2]);});
+    }
+    return {p:new Float32Array(p),n:new Float32Array(n)};
+  }
+  function cylinderGeo(seg){
+    seg=seg||16; var p=[],n=[];
+    for(var j=0;j<seg;j++){
+      var a=j*2*Math.PI/seg,b=(j+1)*2*Math.PI/seg;
+      var ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
+      // 侧面
+      [[ca,-.5,sa],[cb,-.5,sb],[cb,.5,sb],[ca,-.5,sa],[cb,.5,sb],[ca,.5,sa]].forEach(function(v){
+        p.push(v[0]*.5,v[1],v[2]*.5); n.push(Math.cos((Math.atan2(v[2],v[0]))),0,Math.sin(Math.atan2(v[2],v[0])));
+      });
+      // 顶
+      [[0,.5,0],[ca,.5,sa],[cb,.5,sb]].forEach(function(v){p.push(v[0]*.5,.5,v[2]*.5);n.push(0,1,0);});
+      // 底
+      [[0,-.5,0],[cb,-.5,sb],[ca,-.5,sa]].forEach(function(v){p.push(v[0]*.5,-.5,v[2]*.5);n.push(0,-1,0);});
+    }
+    return {p:new Float32Array(p),n:new Float32Array(n)};
+  }
+
+  var VS = [
+    'attribute vec3 aPos;','attribute vec3 aNormal;',
+    'uniform mat4 uMVP;','uniform mat4 uModel;',
+    'varying vec3 vN;','varying vec3 vW;',
+    'void main(){',
+    '  vec4 w = uModel * vec4(aPos,1.0);',
+    '  vW = w.xyz;',
+    '  vN = normalize((uModel * vec4(aNormal,0.0)).xyz);',
+    '  gl_Position = uMVP * vec4(aPos,1.0);',
+    '}'
+  ].join('\n');
+  var FS = [
+    'precision mediump float;',
+    'varying vec3 vN;','varying vec3 vW;',
+    'uniform vec3 uColor;','uniform vec3 uEye;',
+    'void main(){',
+    '  vec3 L = normalize(vec3(0.5,0.9,0.35));',
+    '  vec3 V = normalize(uEye - vW);',
+    '  float diff = max(dot(vN,L),0.0);',
+    '  float amb = 0.42;',
+    '  float rim = pow(1.0 - max(dot(vN,V),0.0), 2.0) * 0.28;',
+    '  vec3 c = uColor * (amb + diff*0.68) + vec3(rim);',
+    '  gl_FragColor = vec4(c,1.0);',
+    '}'
+  ].join('\n');
+
+  function shader(gl,type,src){
+    var s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  function program(gl){
+    var p=gl.createProgram();
+    gl.attachShader(p,shader(gl,gl.VERTEX_SHADER,VS));
+    gl.attachShader(p,shader(gl,gl.FRAGMENT_SHADER,FS));
+    gl.linkProgram(p);
+    if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return p;
+  }
+
+  /* ---------- 渲染器 ---------- */
+  function create(canvas){
+    var gl = canvas.getContext('webgl',{antialias:true,alpha:false}) ||
+             canvas.getContext('experimental-webgl',{antialias:true,alpha:false});
+    if(!gl) throw new Error('此浏览器不支持 WebGL');
+
+    var prog = program(gl);
+    var loc = {
+      aPos: gl.getAttribLocation(prog,'aPos'),
+      aNormal: gl.getAttribLocation(prog,'aNormal'),
+      uMVP: gl.getUniformLocation(prog,'uMVP'),
+      uModel: gl.getUniformLocation(prog,'uModel'),
+      uColor: gl.getUniformLocation(prog,'uColor'),
+      uEye: gl.getUniformLocation(prog,'uEye')
+    };
+    var geo = {cube:cubeGeo(), sphere:sphereGeo(), cylinder:cylinderGeo()};
+    var buffers = {};
+    Object.keys(geo).forEach(function(k){
+      buffers[k] = {
+        p: gl.createBuffer(), n: gl.createBuffer(),
+        count: geo[k].p.length/3
+      };
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffers[k].p);
+      gl.bufferData(gl.ARRAY_BUFFER, geo[k].p, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffers[k].n);
+      gl.bufferData(gl.ARRAY_BUFFER, geo[k].n, gl.STATIC_DRAW);
+    });
+
+    /* 为网格物体生成/更新 GPU buffer */
+    function syncMeshBuffer(o){
+      if(!o.mesh) return null;
+      var arr = meshToArrays(o.mesh);
+      if(!o._buf){
+        o._buf = {p:gl.createBuffer(), n:gl.createBuffer(), count:0, ver:''};
+      }
+      var ver = o.mesh.verts.length + ':' + o.mesh.faces.length + ':' + (o._dirty||0);
+      if(o._buf.ver !== ver){
+        gl.bindBuffer(gl.ARRAY_BUFFER,o._buf.p);
+        gl.bufferData(gl.ARRAY_BUFFER,arr.p,gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER,o._buf.n);
+        gl.bufferData(gl.ARRAY_BUFFER,arr.n,gl.DYNAMIC_DRAW);
+        o._buf.count = arr.p.length/3;
+        o._buf.ver = ver;
+      }
+      return o._buf;
+    }
+
+    var scene = [];
+    var eye = [7,5,9];
+    var target = [0,0.6,0];
+    var yaw = 0.6, pitch = 0.32, dist = 12;
+    var autoSpin = true;
+    var dragging = false, lastX=0, lastY=0;
+    var bg = [0.027,0.035,0.051];
+    var running = false;
+    var selected = -1;          /* 当前选中的物体下标 */
+    var dragObject = -1;        /* 正在拖动的物体 */
+    var onSelect = null;        /* 选中变化回调 */
+    var selVertex = -1;         /* 编辑模式：选中的顶点下标 */
+    var editIndex = -1;         /* 编辑模式：正在编辑的网格物体 */
+    var editMode = false;       /* 是否处于顶点编辑模式 */
+    var onVertexSelect = null;  /* 顶点选中回调 */
+    var onFaceSelect = null;    /* 面选中回调 */
+
+    /* ---- 屏幕拾取 ---- */
+    function screenRay(px,py){
+      var rect=(canvas.getBoundingClientRect&&canvas.getBoundingClientRect())||
+               {left:0,top:0,width:canvas.clientWidth,height:canvas.clientHeight};
+      var w=rect.width||canvas.clientWidth||1, h=rect.height||canvas.clientHeight||1;
+      var nx=((px-(rect.left||0))/w)*2-1, ny=1-((py-(rect.top||0))/h)*2;
+      var asp=w/h, f=Math.tan(Math.PI/6);
+      var fwd=norm([target[0]-eye[0],target[1]-eye[1],target[2]-eye[2]]);
+      var right=norm(cross(fwd,[0,1,0])), up=cross(right,fwd);
+      return {o:eye.slice(), d:norm([
+        fwd[0]+right[0]*nx*f*asp+up[0]*ny*f,
+        fwd[1]+right[1]*nx*f*asp+up[1]*ny*f,
+        fwd[2]+right[2]*nx*f*asp+up[2]*ny*f
+      ])};
+    }
+    function rayBox(ro,rd,o){
+      var hx=o.sx/2,hy=o.sy/2,hz=o.sz/2;
+      var lo=[o.x-hx,o.y-hy,o.z-hz],hi=[o.x+hx,o.y+hy,o.z+hz];
+      var t0=-1e9,t1=1e9;
+      for(var a=0;a<3;a++){
+        if(Math.abs(rd[a])<1e-8){
+          if(ro[a]<lo[a]||ro[a]>hi[a]) return null;
+        }else{
+          var tA=(lo[a]-ro[a])/rd[a],tB=(hi[a]-ro[a])/rd[a];
+          if(tA>tB){var t=tA;tA=tB;tB=t;}
+          if(tA>t0)t0=tA;
+          if(tB<t1)t1=tB;
+          if(t0>t1)return null;
+        }
+      }
+      return t0>0?t0:(t1>0?t1:null);
+    }
+    /* 网格包围盒：顶点是局部坐标，乘上缩放加上位置得到世界坐标 */
+    function meshBounds(o){
+      var m=o.mesh; if(!m||!m.verts.length) return null;
+      var lo=[1e9,1e9,1e9], hi=[-1e9,-1e9,-1e9];
+      for(var i=0;i<m.verts.length;i++){
+        for(var a=0;a<3;a++){
+          var sc=(a===0?o.sx:(a===1?o.sy:o.sz));
+          var ps=(a===0?o.x:(a===1?o.y:o.z));
+          var w=m.verts[i][a]*sc+ps;
+          if(w<lo[a])lo[a]=w;
+          if(w>hi[a])hi[a]=w;
+        }
+      }
+      return {lo:lo,hi:hi};
+    }
+    function rayBounds(ro,rd,lo,hi){
+      var t0=-1e9,t1=1e9;
+      for(var a=0;a<3;a++){
+        if(Math.abs(rd[a])<1e-8){ if(ro[a]<lo[a]||ro[a]>hi[a]) return null; }
+        else{
+          var tA=(lo[a]-ro[a])/rd[a], tB=(hi[a]-ro[a])/rd[a];
+          if(tA>tB){var t=tA;tA=tB;tB=t;}
+          if(tA>t0)t0=tA; if(tB<t1)t1=tB;
+          if(t0>t1)return null;
+        }
+      }
+      return t0>0?t0:(t1>0?t1:null);
+    }
+
+    function setSelected(i){
+      if(selected===i)return;
+      selected=i;
+      if(onSelect)onSelect(i,i>=0?scene[i]:null);
+    }
+    function pick(px,py){
+      var ray=screenRay(px,py),best=-1,bestT=1e9;
+      for(var i=0;i<scene.length;i++){
+        var o=scene[i], t;
+        if(o.mesh){
+          var bb=meshBounds(o);
+          t = bb ? rayBounds(ray.o,ray.d,bb.lo,bb.hi) : null;
+        }else{
+          t=rayBox(ray.o,ray.d,o);
+        }
+        if(t!==null&&t!=null&&t<bestT){bestT=t;best=i;}
+      }
+      setSelected(best);
+      return best;
+    }
+
+    /* ---- 顶点编辑 ---- */
+    function vertWorld(o,v){
+      var ry=o.ry||0,c=Math.cos(ry),s=Math.sin(ry);
+      var lx=v[0]*o.sx, ly=v[1]*o.sy, lz=v[2]*o.sz;
+      return [o.x+lx*c+lz*s, o.y+ly, o.z-lx*s+lz*c];
+    }
+    function worldToVert(o,w){
+      var ry=o.ry||0,c=Math.cos(ry),s=Math.sin(ry);
+      var dx=w[0]-o.x, dy=w[1]-o.y, dz=w[2]-o.z;
+      return [(dx*c-dz*s)/(o.sx||1), dy/(o.sy||1), (dx*s+dz*c)/(o.sz||1)];
+    }
+    /* 屏幕射线与过 planePoint、朝向相机的平面求交 */
+    function rayPlanePoint(px,py,planePoint){
+      var ray=screenRay(px,py);
+      var fwd=norm([target[0]-eye[0],target[1]-eye[1],target[2]-eye[2]]);
+      var den=ray.d[0]*fwd[0]+ray.d[1]*fwd[1]+ray.d[2]*fwd[2];
+      if(Math.abs(den)<1e-6) return null;
+      var num=(planePoint[0]-ray.o[0])*fwd[0]+(planePoint[1]-ray.o[1])*fwd[1]+(planePoint[2]-ray.o[2])*fwd[2];
+      var t=num/den; if(t<=0) return null;
+      return [ray.o[0]+ray.d[0]*t, ray.o[1]+ray.d[1]*t, ray.o[2]+ray.d[2]*t];
+    }
+    /* 点选最近顶点（屏幕距离阈值 24px） */
+    function pickVertex(px,py,index){
+      var o=scene[index]; if(!o||!o.mesh) return -1;
+      var rect=(canvas.getBoundingClientRect&&canvas.getBoundingClientRect())||
+               {left:0,top:0,width:canvas.clientWidth,height:canvas.clientHeight};
+      var w=rect.width||canvas.clientWidth||1,h=rect.height||canvas.clientHeight||1;
+      var PV=mul(perspective(Math.PI/3,w/h,0.1,200),lookAt(eye,target,[0,1,0]));
+      var best=-1,bestD=24*24;
+      for(var i=0;i<o.mesh.verts.length;i++){
+        var wp=vertWorld(o,o.mesh.verts[i]);
+        var clip=mul(PV,new Float32Array([wp[0],wp[1],wp[2],1]));
+        if(clip[3]<=0) continue;
+        var sx=((clip[0]/clip[3])*0.5+0.5)*w+(rect.left||0);
+        var sy=(1-((clip[1]/clip[3])*0.5+0.5))*h+(rect.top||0);
+        var d=(sx-px)*(sx-px)+(sy-py)*(sy-py);
+        if(d<bestD){bestD=d;best=i;}
+      }
+      return best;
+    }
+    function dragVertex(px,py){
+      var o=scene[editIndex]; if(!o||!o.mesh||selVertex<0) return;
+      var wp=vertWorld(o,o.mesh.verts[selVertex]);
+      var hit=rayPlanePoint(px,py,wp);
+      if(!hit) return;
+      o.mesh.verts[selVertex]=worldToVert(o,hit);
+      o._dirty=(o._dirty||0)+1;
+    }
+    /* ---- 布尔运算（轴对齐盒体的并/交/差） ---- */
+    function booleanOp(ia, ib, op){
+      var A=scene[ia], B=scene[ib];
+      if(!A||!B) return null;
+      var a=objectAABB(A), b=objectAABB(B);
+      /* 3x3x3 切格：用两盒的边界把所有轴切成最多 3 段 */
+      function slices(box){
+        return [[box.lo[0],box.hi[0]],[box.lo[1],box.hi[1]],[box.lo[2],box.hi[2]]];
+      }
+      var as=slices(a), bs=slices(b);
+      function cuts(axis){
+        var s={}; s[as[axis][0]]=1; s[as[axis][1]]=1;
+        s[bs[axis][0]]=1; s[bs[axis][1]]=1;
+        var arr=Object.keys(s).map(Number).sort(function(x,y){return x-y;});
+        return arr;
+      }
+      var cx=cuts(0),cy=cuts(1),cz=cuts(2);
+      function inBox(pt,box,eps){
+        eps=eps||1e-7;
+        return pt[0]>=box.lo[0]-eps&&pt[0]<=box.hi[0]+eps&&
+               pt[1]>=box.lo[1]-eps&&pt[1]<=box.hi[1]+eps&&
+               pt[2]>=box.lo[2]-eps&&pt[2]<=box.hi[2]+eps;
+      }
+      var cells=[];
+      for(var i=0;i<cx.length-1;i++) for(var j=0;j<cy.length-1;j++) for(var k=0;k<cz.length-1;k++){
+        var lo=[cx[i],cy[j],cz[k]], hi=[cx[i+1],cy[j+1],cz[k+1]];
+        var mid=[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2];
+        if(hi[0]-lo[0]<1e-7||hi[1]-lo[1]<1e-7||hi[2]-lo[2]<1e-7) continue;
+        var inA=inBox(mid,a), inB=inBox(mid,b);
+        var keep=false;
+        if(op==='union')    keep=inA||inB;
+        if(op==='intersect')keep=inA&&inB;
+        if(op==='subtract') keep=inA&&!inB;
+        if(keep) cells.push({lo:lo,hi:hi});
+      }
+      var merged=mergeBoxes(cells);
+      /* 把参与运算的两个物体移除，加入结果 */
+      var hiIdx=Math.max(ia,ib), loIdx=Math.min(ia,ib);
+      scene.splice(hiIdx,1);
+      scene.splice(loIdx,1);
+      var made=[];
+      merged.forEach(function(c){
+        var ctr=[(c.lo[0]+c.hi[0])/2,(c.lo[1]+c.hi[1])/2,(c.lo[2]+c.hi[2])/2];
+        var m=boxMeshFromAABB(c.lo,c.hi,ctr);
+        var o={type:'mesh',mesh:m, x:0,y:0,z:0, sx:1,sy:1,sz:1, color:A.color.slice(), _dirty:0};
+        /* 顶点转成世界坐标存进 mesh，物体变换置单位 */
+        m.verts = m.verts.map(function(v){
+          return [ctr[0]+v[0]*(c.hi[0]-c.lo[0]),
+                  ctr[1]+v[1]*(c.hi[1]-c.lo[1]),
+                  ctr[2]+v[2]*(c.hi[2]-c.lo[2])];
+        });
+        scene.push(o); made.push(scene.length-1);
+      });
+      selected=-1; selectedFace=-1; selVertex=-1;
+      return made;
+    }
+
+    function setSelVertex(i){
+      selVertex=i;
+      if(onVertexSelect) onVertexSelect(i, i>=0&&scene[editIndex]?scene[editIndex].mesh.verts[i]:null);
+    }
+
+    /* 面拾取：射线与网格各面三角形求交（Möller–Trumbore） */
+    var selectedFace = -1;
+    function rayTri(ro,rd,a,b,c){
+      var e1=[b[0]-a[0],b[1]-a[1],b[2]-a[2]];
+      var e2=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];
+      var h=[rd[1]*e2[2]-rd[2]*e2[1], rd[2]*e2[0]-rd[0]*e2[2], rd[0]*e2[1]-rd[1]*e2[0]];
+      var det=e1[0]*h[0]+e1[1]*h[1]+e1[2]*h[2];
+      if(Math.abs(det)<1e-8) return null;
+      var inv=1/det;
+      var s=[ro[0]-a[0],ro[1]-a[1],ro[2]-a[2]];
+      var u=(s[0]*h[0]+s[1]*h[1]+s[2]*h[2])*inv;
+      if(u<0||u>1) return null;
+      var q=[s[1]*e1[2]-s[2]*e1[1], s[2]*e1[0]-s[0]*e1[2], s[0]*e1[1]-s[1]*e1[0]];
+      var v=(rd[0]*q[0]+rd[1]*q[1]+rd[2]*q[2])*inv;
+      if(v<0||u+v>1) return null;
+      var t=(e2[0]*q[0]+e2[1]*q[1]+e2[2]*q[2])*inv;
+      return t>0?t:null;
+    }
+    function pickFace(px,py,index){
+      var o=scene[index]; if(!o||!o.mesh) return -1;
+      var ray=screenRay(px,py), best=-1, bestT=1e9;
+      for(var fi=0;fi<o.mesh.faces.length;fi++){
+        var f=o.mesh.faces[fi];
+        for(var k=1;k<f.length-1;k++){
+          var a=vertWorld(o,o.mesh.verts[f[0]]);
+          var b=vertWorld(o,o.mesh.verts[f[k]]);
+          var c=vertWorld(o,o.mesh.verts[f[k+1]]);
+          var t=rayTri(ray.o,ray.d,a,b,c);
+          if(t!==null&&t<bestT){bestT=t;best=fi;}
+        }
+      }
+      selectedFace=best;
+      return best;
+    }
+    /* 沿法线挤出选中的面 */
+    function extrudeFace(index, distance){
+      var o=scene[index]; if(!o||!o.mesh) return false;
+      var m=o.mesh, fi=selectedFace;
+      if(fi<0||fi>=m.faces.length) return false;
+      var f=m.faces[fi];
+      if(f.length<3) return false;
+      var nLocal=faceNormal(m,f);
+      /* 法线转到世界方向再考虑缩放的倒数，得到局部位移 */
+      var d=distance||0.5;
+      var newIdx=[];
+      for(var i=0;i<f.length;i++){
+        var old=m.verts[f[i]];
+        var nv=[old[0]+nLocal[0]*d, old[1]+nLocal[1]*d, old[2]+nLocal[2]*d];
+        m.verts.push(nv);
+        newIdx.push(m.verts.length-1);
+      }
+      /* 原面保留，新增推出的面 */
+      m.faces.push(newIdx);
+      /* 补侧面：沿面的环，每两条相邻边连成一个四边形 */
+      for(var i=0;i<f.length;i++){
+        var j=(i+1)%f.length;
+        m.faces.push([f[i], f[j], newIdx[j], newIdx[i]]);
+      }
+      o._dirty=(o._dirty||0)+1;
+      return true;
+    }
+
+    function dragBy(index,dxPx,dyPx){
+      var o=scene[index]; if(!o)return;
+      var h=canvas.clientHeight||1;
+      var fwd=norm([target[0]-eye[0],0,target[2]-eye[2]]);
+      var right=norm([fwd[2],0,-fwd[0]]);
+      var unit=2*dist*Math.tan(Math.PI/6)/h;
+      o.x+=right[0]*dxPx*unit-fwd[0]*dyPx*unit;
+      o.z+=right[2]*dxPx*unit-fwd[2]*dyPx*unit;
+    }
+
+    function updateEye(){
+      eye = [
+        target[0] + dist*Math.cos(pitch)*Math.sin(yaw),
+        target[1] + dist*Math.sin(pitch),
+        target[2] + dist*Math.cos(pitch)*Math.cos(yaw)
+      ];
+    }
+
+    function resize(){
+      var dpr = Math.min(window.devicePixelRatio||1, 2);
+      var w = Math.floor(canvas.clientWidth*dpr), h = Math.floor(canvas.clientHeight*dpr);
+      if(canvas.width!==w || canvas.height!==h){ canvas.width=w; canvas.height=h; }
+    }
+
+    function render(){
+      resize();
+      gl.viewport(0,0,canvas.width,canvas.height);
+      gl.clearColor(bg[0],bg[1],bg[2],1);
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+      gl.useProgram(prog);
+
+      if(autoSpin && !dragging) yaw += 0.004;
+      updateEye();
+
+      var asp = canvas.width/Math.max(canvas.height,1);
+      var P = perspective(Math.PI/3, asp, 0.1, 200);
+      var V = lookAt(eye,target,[0,1,0]);
+      var PV = mul(P,V);
+
+      for(var i=0;i<scene.length;i++){
+        var o = scene[i];
+        var isSel = (i===selected);
+        var boost = isSel ? 1.22 : 1;
+        var col = [Math.min(o.color[0]*boost,1),Math.min(o.color[1]*boost,1),Math.min(o.color[2]*boost,1)];
+        var M = model(o.x,o.y,o.z,o.sx*(isSel?1.05:1),o.sy*(isSel?1.05:1),o.sz*(isSel?1.05:1),o.ry||0);
+        var MVP = mul(PV,M);
+        var b = o.mesh ? syncMeshBuffer(o) : (buffers[o.type]||buffers.cube);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER,b.p);
+        gl.enableVertexAttribArray(loc.aPos);
+        gl.vertexAttribPointer(loc.aPos,3,gl.FLOAT,false,0,0);
+        gl.bindBuffer(gl.ARRAY_BUFFER,b.n);
+        gl.enableVertexAttribArray(loc.aNormal);
+        gl.vertexAttribPointer(loc.aNormal,3,gl.FLOAT,false,0,0);
+
+        gl.uniformMatrix4fv(loc.uMVP,false,MVP);
+        gl.uniformMatrix4fv(loc.uModel,false,M);
+        gl.uniform3fv(loc.uColor,col);
+        gl.uniform3fv(loc.uEye,eye);
+        gl.drawArrays(gl.TRIANGLES,0,b.count);
+      }
+
+      /* 编辑模式：把网格顶点画成小方块（选中顶点高亮为黄） */
+      if(editMode && editIndex>=0 && scene[editIndex] && scene[editIndex].mesh){
+        var eo=scene[editIndex];
+        gl.bindBuffer(gl.ARRAY_BUFFER,buffers.cube.p);
+        gl.enableVertexAttribArray(loc.aPos);
+        gl.vertexAttribPointer(loc.aPos,3,gl.FLOAT,false,0,0);
+        gl.bindBuffer(gl.ARRAY_BUFFER,buffers.cube.n);
+        gl.enableVertexAttribArray(loc.aNormal);
+        gl.vertexAttribPointer(loc.aNormal,3,gl.FLOAT,false,0,0);
+        gl.uniform3fv(loc.uEye,eye);
+        for(var vi=0;vi<eo.mesh.verts.length;vi++){
+          var vw=vertWorld(eo,eo.mesh.verts[vi]);
+          var VM=model(vw[0],vw[1],vw[2],0.16,0.16,0.16,0);
+          gl.uniformMatrix4fv(loc.uMVP,false,mul(PV,VM));
+          gl.uniformMatrix4fv(loc.uModel,false,VM);
+          gl.uniform3fv(loc.uColor, vi===selVertex ? [1,0.85,0.2] : [1,1,1]);
+          gl.drawArrays(gl.TRIANGLES,0,buffers.cube.count);
+        }
+      }
+    }
+
+    function frame(){
+      if(!running) return;
+      render();
+      requestAnimationFrame(frame);
+    }
+
+    /* ---- 交互：点中物体则拖物体，点空白则转视角 ---- */
+    function clientXY(e){
+      if(e.touches&&e.touches.length) return [e.touches[0].clientX,e.touches[0].clientY];
+      return [e.clientX,e.clientY];
+    }
+    function downAt(e){
+      var p=clientXY(e);
+      if(editMode && editIndex>=0){
+        /* 编辑模式：先试顶点，再试面 */
+        var v=pickVertex(p[0],p[1],editIndex);
+        if(v>=0){
+          setSelVertex(v);
+          dragObject = -2;   /* -2 表示拖顶点 */
+        }else{
+          setSelVertex(-1);
+          var f=pickFace(p[0],p[1],editIndex);
+          if(f>=0){ if(onFaceSelect) onFaceSelect(f); }
+          dragging=true;    /* 没点中顶点就允许转视角 */
+        }
+      }else{
+        var hit=pick(p[0],p[1]);
+        dragObject=hit;
+        if(hit<0){ dragging=true; }
+      }
+      lastX=p[0]; lastY=p[1];
+    }
+    function moveAt(e){
+      var p=clientXY(e), dx=p[0]-lastX, dy=p[1]-lastY;
+      if(dragObject===-2){
+        dragVertex(p[0],p[1]);
+        if(onVertexSelect) onVertexSelect(selVertex, scene[editIndex]?scene[editIndex].mesh.verts[selVertex]:null);
+      }else if(dragObject>=0){
+        dragBy(dragObject,dx,dy);
+        if(onSelect) onSelect(dragObject,scene[dragObject]);
+      }else if(dragging){
+        yaw-=dx*0.008; pitch+=dy*0.006;
+        pitch=Math.max(-1.3,Math.min(1.3,pitch));
+      }
+      lastX=p[0]; lastY=p[1];
+    }
+    function upAt(){ dragging=false; dragObject=-1; }
+
+    canvas.addEventListener('mousedown',downAt);
+    window.addEventListener('mouseup',upAt);
+    window.addEventListener('mousemove',moveAt);
+    canvas.addEventListener('touchstart',downAt,{passive:true});
+    canvas.addEventListener('touchmove',moveAt,{passive:true});
+    canvas.addEventListener('touchend',upAt,{passive:true});
+
+    return {
+      clear: function(){ scene.length=0; },
+      add: function(o){ scene.push(o); return scene.length; },
+      scene: scene,
+      setTarget: function(x,y,z){ target=[x,y,z]; },
+      setDist: function(d){ dist=d; },
+      setAngle: function(y,p){ yaw=y; if(p!=null)pitch=p; },
+      auto: function(b){ autoSpin=!!b; },
+      bg: function(c){ bg=color(c); },
+      start: function(){ if(!running){ running=true; frame(); } },
+      stop: function(){ running=false; },
+      resize: function(){ resize(); },
+      render: function(){ render(); },
+      count: function(){ return scene.length; },
+      color: color,
+      /* 第二档：点选/拖动/选中管理 */
+      pick: function(x,y){ return pick(x,y); },
+      select: function(i){ setSelected(i); return selected; },
+      getSelected: function(){ return selected; },
+      dragBy: function(i,dx,dy){ dragBy(i,dx,dy); },
+      onSelect: function(cb){ onSelect=cb; },
+      remove: function(i){
+        if(i<0||i>=scene.length) return;
+        scene.splice(i,1);
+        setSelected(-1);
+      },
+      /* 网格编辑 */
+      addMesh: function(kind, x, y, z, c){
+        var m = (kind==='plane') ? planeMesh() : cubeMesh();
+        var o = {type:'mesh', mesh:m, x:x||0, y:y||0, z:z||0,
+                 sx:1, sy:1, sz:1, color:color(c), _dirty:0};
+        scene.push(o);
+        setSelected(scene.length-1);
+        return scene.length-1;
+      },
+      getMesh: function(i){
+        return (i>=0&&i<scene.length&&scene[i].mesh) ? scene[i].mesh : null;
+      },
+      markDirty: function(i){
+        if(i>=0&&i<scene.length){ scene[i]._dirty=(scene[i]._dirty||0)+1; }
+      },
+      /* 顶点编辑模式 */
+      enterEdit: function(i){
+        if(i<0||i>=scene.length||!scene[i].mesh) return false;
+        editIndex=i; editMode=true; selVertex=-1;
+        autoSpin=false;
+        setSelected(i);
+        return true;
+      },
+      exitEdit: function(){ editMode=false; editIndex=-1; setSelVertex(-1); },
+      isEditing: function(){ return editMode; },
+      getEditIndex: function(){ return editIndex; },
+      pickVertex: function(x,y){ return pickVertex(x,y,editIndex); },
+      getSelVertex: function(){ return selVertex; },
+      setSelVertex: function(i){ setSelVertex(i); },
+      getVertex: function(i){ return i>=0&&scene[editIndex]&&scene[editIndex].mesh ? scene[editIndex].mesh.verts[i].slice() : null; },
+      setVertex: function(i,v){
+        if(i>=0&&scene[editIndex]&&scene[editIndex].mesh&&v.length===3){
+          scene[editIndex].mesh.verts[i]=v.slice();
+          scene[editIndex]._dirty++;
+        }
+      },
+      onVertexSelect: function(cb){ onVertexSelect=cb; },
+      /* 面挤出 */
+      pickFace: function(x,y){ return pickFace(x,y,editIndex); },
+      getSelFace: function(){ return selectedFace; },
+      selectFace: function(i){ selectedFace=i; },
+      extrude: function(d){ return extrudeFace(editIndex, d); },
+      onFaceSelect: function(cb){ onFaceSelect=cb; },
+      getFace: function(i){
+        if(i<0||i>=scene.length||!scene[i].mesh||selectedFace<0) return null;
+        return scene[i].mesh.faces[selectedFace].slice();
+      },
+      /* 环切加线：细分当前编辑的网格 */
+      subdivide: function(){
+        var o=scene[editIndex];
+        if(!o||!o.mesh) return false;
+        o.mesh=subdivideMesh(o.mesh);
+        o._dirty=(o._dirty||0)+1;
+        selectedFace=-1; selVertex=-1;
+        return true;
+      },
+      /* 布尔运算：对两个物体做并/交/差，返回新物体下标数组 */
+      boolean: function(ia,ib,op){
+        var res=booleanOp(ia,ib,op);
+        if(res&&res.length) setSelected(res[0]);
+        return res;
+      },
+      getAABB: function(i){ return (i>=0&&i<scene.length)?objectAABB(scene[i]):null; },
+      getCamera: function(){ return {yaw:yaw,pitch:pitch,dist:dist,eye:eye.slice(),target:target.slice()}; },
+      /* 导出场景为小语代码 */
+      exportCode: function(){ return exportCode(scene, {target:target, dist:dist}); }
+    };
+  }
+
+  return { create: create, color: color, COLORS: COLORS };
+})();
+
+/* ================= 4. 执行 ================= */
+function fmt(v){
+  if(v === null || v === undefined) return '空';
+  if(typeof v === 'number'){
+    return Number.isInteger(v) ? String(v) : String(Math.round(v * 1e6) / 1e6);
+  }
+  if(typeof v === 'boolean') return v ? '真' : '假';
+  if(typeof v === 'string') return v;
+  if(Array.isArray(v)) return '[' + v.map(fmt).join(', ') + ']';
+  try { return JSON.stringify(v); } catch(e){ return String(v); }
+}
+
+/* 全局 3D 渲染器（showTab 与 runJS 共用） */
+var gR3 = null;
+
+function runJS(js){
+  var logs = [];
+  var steps = 0;
+
+  function __out(){
+    var parts = [];
+    for(var i=0;i<arguments.length;i++) parts.push(fmt(arguments[i]));
+    if(logs.length < 5000) logs.push(parts.join(' '));
+  }
+  function __guard(){
+    steps++;
+    if(steps > 400000) throw new Error('执行步数超限（可能是死循环）');
+  }
+
+  /* 内置函数 */
+  function 长度(x){ return (x && x.length !== undefined) ? x.length : 0; }
+  function 追加(a, v){ if(Array.isArray(a)){ a.push(v); return a; } return a; }
+  function 随机(a, b){ return Math.floor(Math.random() * (b - a + 1)) + a; }
+  function 整数(x){ return Math.floor(x); }
+  function 转文本(x){ return fmt(x); }
+  function 取列表项(a, i){ return a[i]; }
+  function 设置列表项(a, i, v){ a[i] = v; return a; }
+
+  /* ---- 3D 指令（映射到 X3D 渲染器） ---- */
+  function getR3(){
+    if(!gR3){
+      var cv = document.getElementById('cv3d');
+      if(!cv) return null;
+      gR3 = X3D.create(cv);
+      gR3.start();
+    }
+    return gR3;
+  }
+  function 三维(){ getR3(); return true; }
+  function 清场(){ var r=getR3(); if(r) r.clear(); }
+  function 背景(c){ var r=getR3(); if(r) r.bg(c); }
+  function 立方体(x,y,z,w,h,d,c){
+    var r=getR3(); if(!r) return;
+    r.add({type:'cube',x:x||0,y:y||0,z:z||0,sx:w||1,sy:h||1,sz:d||1,color:X3D.color(c)});
+  }
+  function 球(x,y,z,rad,c){
+    var r=getR3(); if(!r) return;
+    rad=rad||1;
+    r.add({type:'sphere',x:x||0,y:y||0,z:z||0,sx:rad*2,sy:rad*2,sz:rad*2,color:X3D.color(c)});
+  }
+  function 柱(x,y,z,rad,h,c){
+    var r=getR3(); if(!r) return;
+    rad=rad||1; h=h||1;
+    r.add({type:'cylinder',x:x||0,y:y||0,z:z||0,sx:rad*2,sy:h,sz:rad*2,color:X3D.color(c)});
+  }
+  function 视角(x,y,z){ var r=getR3(); if(r) r.setTarget(x||0,y||0,z||0); }
+  function 距离(d){ var r=getR3(); if(r) r.setDist(d||12); }
+  function 自转(开){ var r=getR3(); if(r) r.auto(开===undefined?true:!!开); }
+  /* 网格数据：从导出的顶点/面数组重建网格 */
+  function 网格数据(verts, faces, c){
+    var r=getR3(); if(!r) return;
+    var vs = verts.map(function(v){ return [Number(v[0]),Number(v[1]),Number(v[2])]; });
+    var fs = faces.map(function(f){ return f.map(function(i){ return Number(i); }); });
+    var idx = r.addMesh('cube',0,0,0,c);
+    var m = r.getMesh(idx);
+    m.verts = vs;
+    m.faces = fs;
+    r.markDirty(idx);
+    return idx;
+  }
+
+  var fn = new Function(
+    '__out','__guard','长度','追加','随机','整数','转文本','取列表项','设置列表项',
+    '三维','清场','背景','立方体','球','柱','视角','距离','自转','网格数据',
+    js
+  );
+  fn(__out, __guard, 长度, 追加, 随机, 整数, 转文本, 取列表项, 设置列表项,
+     三维, 清场, 背景, 立方体, 球, 柱, 视角, 距离, 自转, 网格数据);
+
+  return logs;
+}
+
+/* ================= 5. 语法树可视化 ================= */
+function astText(ast){
+  var lines = [];
+  function walk(n, lv, label){
+    if(!n) return;
+    var I = pad(lv);
+    if(Array.isArray(n)){
+      for(var i=0;i<n.length;i++) walk(n[i], lv);
+      return;
+    }
+    switch(n.k){
+      case 'let':      lines.push(I + '设 ' + n.name + ' ='); walk(n.e, lv + 1); break;
+      case 'print':    lines.push(I + '打印'); walk(n.e, lv + 1); break;
+      case 'if':
+        lines.push(I + '如果'); walk(n.cond, lv + 1);
+        lines.push(I + '则'); walk(n.then, lv + 1);
+        for(var a=0;a<n.elifs.length;a++){ lines.push(I + '否则如果'); walk(n.elifs[a].cond, lv+1); walk(n.elifs[a].body, lv+1); }
+        if(n.els){ lines.push(I + '否则'); walk(n.els, lv + 1); }
+        break;
+      case 'while':    lines.push(I + '当'); walk(n.cond, lv+1); walk(n.body, lv+1); break;
+      case 'repeat':   lines.push(I + '重复'); walk(n.n, lv+1); walk(n.body, lv+1); break;
+      case 'func':     lines.push(I + '定义 ' + n.name + '(' + n.params.join(', ') + ')'); walk(n.body, lv+1); break;
+      case 'return':   lines.push(I + '返回'); walk(n.e, lv+1); break;
+      case 'break':    lines.push(I + '跳出'); break;
+      case 'exprstmt': walk(n.e, lv); break;
+      case 'num':      lines.push(I + '数 ' + n.v); break;
+      case 'bool':     lines.push(I + '真假 ' + (n.v ? '真' : '假')); break;
+      case 'str':      lines.push(I + '文 "' + n.v + '"'); break;
+      case 'var':      lines.push(I + '名字 ' + n.name); break;
+      case 'list':     lines.push(I + '列表'); for(var b=0;b<n.items.length;b++) walk(n.items[b], lv+1); break;
+      case 'un':       lines.push(I + '一元 ' + n.op); walk(n.x, lv+1); break;
+      case 'bin':      lines.push(I + '运算 ' + n.op); walk(n.l, lv+1); walk(n.r, lv+1); break;
+      case 'call':     lines.push(I + '调用 ' + n.name); for(var c=0;c<n.args.length;c++) walk(n.args[c], lv+1); break;
+    }
+  }
+  walk(ast, 0);
+  return lines.join('\n');
+}
+
+/* ================= 6. 界面 ================= */
+var $ = function(id){ return document.getElementById(id); };
+var codeEl = $('code'), outRes = $('outRes'), outJs = $('outJs'),
+    outJava = $('outJava'), outCpp = $('outCpp'), outAst = $('outAst'), statEl = $('stat');
+var curTab = 'res';
+
+function esc(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function showTab(name){
+  curTab = name;
+  outRes.className  = 'out' + (name === 'res'  ? '' : ' hide');
+  outJs.className   = 'out' + (name === 'js'   ? '' : ' hide');
+  outJava.className = 'out' + (name === 'java' ? '' : ' hide');
+  outCpp.className  = 'out' + (name === 'cpp'  ? '' : ' hide');
+  var cv = document.getElementById('cv3d');
+  if(cv) cv.className = 'out' + (name === 'three' ? '' : ' hide');
+  var mp = document.getElementById('modelPanel');
+  var ob = document.querySelector('.outbody');
+  if(mp) mp.className = (name === 'three' ? '' : 'hide');
+  if(ob) ob.className = 'outbody' + (name === 'three' ? ' modeling' : '');
+  /* 切到三维时主动绘制一帧并同步面板 */
+  if(name === 'three'){
+    if(cv && gR3){ gR3.render(); }
+    refreshModelList();
+  }
+  outAst.className  = 'out' + (name === 'ast'  ? '' : ' hide');
+  var tabs = document.querySelectorAll('.tab');
+  for(var i=0;i<tabs.length;i++){
+    tabs[i].classList.toggle('on', tabs[i].getAttribute('data-tab') === name);
+  }
+}
+
+/* 极简 JS 高亮 */
+function highlightJS(src){
+  var s = esc(src);
+  s = s.replace(/(\/\*[\s\S]*?\*\/|\/\/[^\n]*)/g, '<span class="cmtjs">$1</span>');
+  s = s.replace(/(&quot;(?:[^&]|&(?!quot;))*?&quot;)/g, '<span class="strjs">$1</span>');
+  s = s.replace(/\b(let|function|if|else|while|for|return|break|var|typeof|new)\b/g, '<span class="kwjs">$1</span>');
+  s = s.replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="numjs">$1</span>');
+  return s;
+}
+
+function setStat(txt, ok){
+  statEl.textContent = txt;
+  statEl.style.color = ok === false ? 'var(--err)' : (ok === true ? 'var(--ok)' : 'var(--accent)');
+}
+
+function doRun(){
+  var src = codeEl.value;
+  if(!src.trim()){
+    outRes.innerHTML = '<span class="ln w">还没有代码。点右上角「示例」看看。</span>';
+    showTab('res'); return;
+  }
+
+  var t0 = performance.now();
+  var ast, js;
+  try{
+    var toks = tokenize(src);
+    ast = parse(toks);
+    js = compile(ast);
+  }catch(e){
+    setStat('编译失败', false);
+    outRes.innerHTML = '<span class="ln e">✗ 编译错误' + (e.yuLine ? '（第 ' + e.yuLine + ' 行）' : '') + '：\n' + esc(e.message) + '</span>';
+    outJs.innerHTML = '<span class="ln e">编译没通过，没有生成 JS。</span>';
+    outJava.innerHTML = '<span class="ln e">编译没通过，没有生成 Java。</span>';
+    outCpp.innerHTML = '<span class="ln e">编译没通过，没有生成 C++。</span>';
+    outAst.innerHTML = '<span class="ln e">语法树未生成。</span>';
+    showTab('res');
+    return;
+  }
+
+  /* 生成三种语言的源码 */
+  outJs.innerHTML = highlightJS(js);
+  try{
+    outJava.innerHTML = highlightJS(compileJava(ast));
+  }catch(e){
+    outJava.innerHTML = '<span class="ln e">翻译 Java 失败：' + esc(e.message) + '</span>';
+  }
+  try{
+    outCpp.innerHTML = highlightJS(compileCpp(ast));
+  }catch(e){
+    outCpp.innerHTML = '<span class="ln e">翻译 C++ 失败：' + esc(e.message) + '</span>';
+  }
+  outAst.innerHTML = '<span class="ln d">' + esc(astText(ast)) + '</span>';
+
+  /* 执行 */
+  var logs;
+  try{
+    logs = runJS(js);
+  }catch(e){
+    setStat('运行出错', false);
+    outRes.innerHTML = '<span class="ln e">✗ 运行错误：' + esc(e.message) + '</span>';
+    showTab('res');
+    return;
+  }
+
+  var t1 = performance.now();
+  var html = '';
+  if(!logs.length){
+    html = '<span class="ln d">程序跑完了，但什么也没打印。</span>';
+  }else{
+    for(var i=0;i<logs.length;i++){
+      html += '<span class="ln">' + esc(logs[i]) + '</span>\n';
+    }
+    html += '\n<span class="ln d">— 共 ' + logs.length + ' 行 · 耗时 ' + (t1 - t0).toFixed(1) + ' ms —</span>';
+  }
+  outRes.innerHTML = html;
+  setStat('✓ 运行成功', true);
+
+  /* 用了 3D 指令就自动切到三维画面 */
+  if(/三维\s*\(|立方体\s*\(|球\s*\(|柱\s*\(/.test(src)){
+    showTab('three');
+  }else if(curTab === 'res'){
+    showTab('res');
+  }
+}
+
+/* ---------- 示例 ---------- */
+var DEMO = [
+'# 小语 · 中文编程语言示例',
+'# 以 # 开头的是注释',
+'',
+'设 名字 为 "山水创客"',
+'设 血量 为 100',
+'',
+'打印 "你好，" 加 名字',
+'打印 "初始血量：" 加 血量',
+'',
+'# ---- 定义函数 ----',
+'定义 受伤 接收 当前血量 伤害',
+'    设 结果 为 当前血量 减 伤害',
+'    打印 "受到 " 加 伤害 加 " 点伤害，剩余 " 加 结果',
+'    返回 结果',
+'结束',
+'',
+'设 血量 为 受伤(血量, 30)',
+'设 血量 为 受伤(血量, 45)',
+'',
+'# ---- 条件判断 ----',
+'如果 血量 小于等于 30 则',
+'    打印 "危险！快跑！"',
+'否则如果 血量 小于 60 则',
+'    打印 "有点疼，小心点"',
+'否则',
+'    打印 "状态良好"',
+'结束',
+'',
+'# ---- 重复循环 ----',
+'重复 3 次',
+'    打印 "倒计时…"',
+'结束',
+'',
+'# ---- 当循环 ----',
+'设 计数 为 3',
+'当 计数 大于 0 时',
+'    打印 "计数 = " 加 计数',
+'    设 计数 为 计数 减 1',
+'结束',
+'',
+'# ---- 列表 ----',
+'设 背包 为 ["木剑", "面包", "地图"]',
+'打印 "背包里有 " 加 长度(背包) 加 " 样东西"',
+'打印 "第一件是：" 加 取列表项(背包, 0)',
+'追加(背包, "钻石")',
+'打印 "现在有："',
+'重复 长度(背包) 次',
+'    打印 "  · " 加 取列表项(背包, 计数2)',
+'结束',
+'',
+'打印 "全部结束！"'
+].join('\n');
+
+/* 示例里那个 计数2 是笔误防护：改成正确写法 */
+DEMO = DEMO.replace(
+'重复 长度(背包) 次\n    打印 "  · " 加 取列表项(背包, 计数2)\n结束',
+'设 序号 为 0\n重复 长度(背包) 次\n    打印 "  · " 加 取列表项(背包, 序号)\n    设 序号 为 序号 加 1\n结束'
+);
+
+/* ============ 建模面板 ============ */
+var mShape = 'cube';
+var shapeNames = {cube:'方块', sphere:'球', cylinder:'柱'};
+function ensureR3(){
+  if(!gR3){
+    var cv = document.getElementById('cv3d');
+    gR3 = X3D.create(cv);
+    gR3.start();
+    hookSelect();
+  }
+  return gR3;
+}
+function refreshModelList(){
+  var el = document.getElementById('mList');
+  var r = gR3;
+  el.textContent = '物体：' + (r ? r.count() : 0);
+  if(typeof refreshBoolSelects==='function') refreshBoolSelects();
+  var sel = document.getElementById('mSel');
+  var i = r ? r.getSelected() : -1;
+  if(i < 0 || !r || i >= r.count()){
+    sel.textContent = '未选中 · 在画面里点一下物体';
+    sel.style.color = 'var(--dim)';
+  }else{
+    var o = r.scene[i];
+    sel.textContent = '已选中第 ' + (i+1) + ' 个 · X ' + o.x.toFixed(1) + '  Y ' + o.y.toFixed(1) + '  Z ' + o.z.toFixed(1) + ' · 拖动画面可移动';
+    sel.style.color = 'var(--warn)';
+  }
+}
+function addModel(){
+  var r = ensureR3();
+  var x = parseFloat(document.getElementById('mX').value)||0;
+  var y = parseFloat(document.getElementById('mY').value)||0;
+  var z = parseFloat(document.getElementById('mZ').value)||0;
+  var s = parseFloat(document.getElementById('mS').value)||1;
+  var c = document.getElementById('mColor').value;
+  var o = {type:mShape, x:x, y:y, z:z, color:X3D.color(c)};
+  if(mShape === 'sphere'){
+    o.sx=o.sy=o.sz=s*2;
+  }else if(mShape === 'cylinder'){
+    o.sx=o.sz=s*2; o.sy=s*2;
+  }else{
+    o.sx=o.sy=o.sz=s;
+  }
+  r.add(o);
+  r.select(r.count()-1);      /* 新建即选中 */
+  scaleBase = {sx:o.sx, sy:o.sy, sz:o.sz};
+  document.getElementById('mScale').value = 1;
+  document.getElementById('mScaleVal').textContent = '1.0×';
+  r.render();
+  refreshModelList();
+}
+document.getElementById('mShape').onclick = function(){
+  var ks = ['cube','sphere','cylinder'];
+  var i = (ks.indexOf(mShape)+1) % ks.length;
+  mShape = ks[i];
+  this.textContent = '形状：' + shapeNames[mShape] + ' ▾';
+  document.getElementById('mSizeHint').textContent =
+    (mShape==='sphere') ? '半径' : (mShape==='cylinder' ? '半径/高' : '宽高深');
+};
+document.getElementById('mAdd').onclick = addModel;
+document.getElementById('mUndo').onclick = function(){
+  if(!gR3 || gR3.count()===0) return;
+  gR3.remove(gR3.count()-1);   /* 走 remove() 会同步清掉选中 */
+  scaleBase = null;
+  gR3.render();
+  refreshModelList();
+};
+document.getElementById('mClear').onclick = function(){
+  if(!gR3) return;
+  gR3.clear();
+  gR3.select(-1);
+  scaleBase = null;
+  gR3.render();
+  refreshModelList();
+};
+
+/* 选中变化 → 刷新面板；拖动时也会触发 */
+function hookSelect(){
+  if(!gR3) return;
+  gR3.onSelect(function(i){
+    refreshModelList();
+    if(gR3) gR3.render();
+  });
+}
+
+/* ---- 按键移动选中物体（比拖动精确） ---- */
+function moveSelected(axis, delta){
+  if(!gR3) return;
+  var i = gR3.getSelected();
+  if(i < 0 || i >= gR3.count()){ refreshModelList(); return; }
+  var o = gR3.scene[i];
+  var step = parseFloat(document.getElementById('mStep').value)||0.5;
+  var key = axis.toLowerCase();   /* X → x, Y → y, Z → z */
+  o[key] += step * delta;
+  gR3.render();
+  refreshModelList();
+}
+['X','Y','Z'].forEach(function(ax){
+  ['p','m'].forEach(function(sign){
+    var id = 'm' + ax + sign;
+    var el = document.getElementById(id);
+    if(el){ el.onclick = function(){ moveSelected(ax, sign==='p'?1:-1); }; }
+  });
+});
+
+/* ---- 自由网格编辑 ---- */
+function updateEditInfo(){
+  var el=document.getElementById('mEditInfo');
+  if(!gR3){ el.textContent='先点「三维」标签'; return; }
+  if(gR3.isEditing()){
+    var vi=gR3.getSelVertex(), fi=gR3.getSelFace();
+    el.textContent='编辑中 · '+(vi>=0?('顶点 '+vi+' 已选 · 拖白点移动'):
+                   (fi>=0?('面 '+fi+' 已选 · 点「挤出面」'):'拖白点改顶点 / 点面选中'));
+    el.style.color='var(--ok)';
+  }else{
+    el.textContent='提示：新建网格 → 进入编辑 → 拖动白点改形状 / 点面后挤出';
+    el.style.color='var(--warn)';
+  }
+  refreshModelList();
+}
+document.getElementById('mNewMesh').onclick = function(){
+  var r=ensureR3();
+  var kind=document.getElementById('mMeshKind').value;
+  r.addMesh(kind,0,1,0,'青');
+  r.render();
+  updateEditInfo();
+};
+document.getElementById('mEdit').onclick = function(){
+  if(!gR3 || gR3.count()===0){ updateEditInfo(); return; }
+  /* 编辑最后加入的物体（优先选中的网格） */
+  var i=gR3.getSelected();
+  if(i<0 || !gR3.getMesh(i)) i=gR3.count()-1;
+  if(gR3.enterEdit(i)){
+    gR3.onVertexSelect(function(){ updateEditInfo(); gR3.render(); });
+    gR3.onFaceSelect(function(){ updateEditInfo(); gR3.render(); });
+  }
+  gR3.render();
+  updateEditInfo();
+};
+document.getElementById('mExitEdit').onclick = function(){
+  if(!gR3) return;
+  gR3.exitEdit();
+  gR3.auto(true);
+  gR3.render();
+  updateEditInfo();
+};
+document.getElementById('mExtrude').onclick = function(){
+  if(!gR3 || !gR3.isEditing()){ updateEditInfo(); return; }
+  var d=parseFloat(document.getElementById('mExtrudeD').value)||0.5;
+  var ok=gR3.extrude(d);
+  gR3.render();
+  updateEditInfo();
+  if(!ok) document.getElementById('mEditInfo').textContent='先点一个面，再挤出';
+};
+
+/* ---- 环切细分 ---- */
+document.getElementById('mSubdivide').onclick = function(){
+  if(!gR3 || !gR3.isEditing()){ updateEditInfo(); return; }
+  var ok=gR3.subdivide();
+  gR3.render();
+  updateEditInfo();
+  if(ok) document.getElementById('mEditInfo').textContent='已细分：面数翻倍，白点变多，可继续编辑';
+};
+
+/* ---- 布尔运算 ---- */
+function refreshBoolSelects(){
+  var a=document.getElementById('mBoolA'), b=document.getElementById('mBoolB');
+  if(!a||!b||!gR3) return;
+  var n=gR3.count();
+  var html='';
+  for(var i=0;i<n;i++) html+='<option value="'+i+'">物体 '+(i+1)+'</option>';
+  a.innerHTML=html;
+  var html2='';
+  for(var i=0;i<n;i++) html2+='<option value="'+i+'">物体 '+(i+1)+'</option>';
+  if(n>1) html2=html2.replace('<option value="0">物体 1</option>','');
+  b.innerHTML=html2;
+  if(n>=2){ b.value = (a.value==='0') ? '1' : '0'; }
+}
+function doBool(op){
+  if(!gR3 || gR3.count()<2){ updateEditInfo(); return; }
+  if(gR3.isEditing()) gR3.exitEdit();
+  var ia=parseInt(document.getElementById('mBoolA').value)||0;
+  var ib=parseInt(document.getElementById('mBoolB').value)||0;
+  if(ia===ib) ib = ia===0 ? 1 : 0;
+  var made=gR3.boolean(ia,ib,op);
+  gR3.render();
+  refreshBoolSelects();
+  refreshModelList();
+  var names={union:'并集',intersect:'交集',subtract:'差集'};
+  document.getElementById('mEditInfo').textContent =
+    (made&&made.length) ? (names[op]+'完成 · 生成 '+made.length+' 个物体') : (names[op]+'：结果为空');
+}
+document.getElementById('mUnion').onclick = function(){ doBool('union'); };
+document.getElementById('mIntersect').onclick = function(){ doBool('intersect'); };
+document.getElementById('mSubtract').onclick = function(){ doBool('subtract'); };
+
+/* ---- 导出代码 ---- */
+var lastExportedCode = '';
+document.getElementById('mExport').onclick = function(){
+  if(!gR3){ updateEditInfo(); return; }
+  if(gR3.isEditing()) gR3.exitEdit();
+  var code = gR3.exportCode();
+  lastExportedCode = code;
+  codeEl.value = code;              /* 写入代码区 */
+  setStat('✓ 已导出 '+gR3.count()+' 个物体的代码', true);
+  document.getElementById('mExportInfo').textContent =
+    '已生成 '+code.split('\n').length+' 行代码，放进代码区了。点「运行」即可重建。';
+  showTab('res');
+};
+document.getElementById('mCopyCode').onclick = function(){
+  var txt = lastExportedCode || codeEl.value;
+  if(!txt){ setStat('还没有可复制的代码', false); return; }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(function(){
+      setStat('代码已复制', true);
+    }).catch(function(){ setStat('复制失败，请长按选择', false); });
+  }else{
+    setStat('浏览器不支持，请长按选择', false);
+  }
+};
+
+/* 键盘方向键/WSAD 也能移动（页面聚焦时） */
+window.addEventListener('keydown',function(e){
+  var map = {ArrowLeft:['X',-1],ArrowRight:['X',1],ArrowUp:['Z',-1],ArrowDown:['Z',1],
+             a:['X',-1],d:['X',1],w:['Z',-1],s:['Z',1],q:['Y',1],e:['Y',-1]};
+  var m = map[e.key];
+  if(m){ e.preventDefault(); moveSelected(m[0],m[1]); }
+});
+
+/* 缩放选中物体 */
+var scaleBase = null;
+document.getElementById('mScale').oninput = function(){
+  if(!gR3) return;
+  var i = gR3.getSelected();
+  if(i < 0){ refreshModelList(); return; }
+  var o = gR3.scene[i];
+  var v = parseFloat(this.value);
+  if(!scaleBase) scaleBase = {sx:o.sx, sy:o.sy, sz:o.sz};
+  o.sx = scaleBase.sx * v;
+  o.sy = scaleBase.sy * v;
+  o.sz = scaleBase.sz * v;
+  document.getElementById('mScaleVal').textContent = v.toFixed(1) + '×';
+  gR3.render();
+};
+
+/* 删除选中物体 */
+document.getElementById('mDel').onclick = function(){
+  if(!gR3) return;
+  var i = gR3.getSelected();
+  if(i < 0){ refreshModelList(); return; }
+  gR3.remove(i);
+  scaleBase = null;
+  gR3.render();
+  refreshModelList();
+};
+
+/* ============ 事件绑定 ============ */
+$('btnRun').onclick = doRun;
+$('btnHelp').onclick = function(){ $('help').style.display = 'block'; };
+$('btnHelpClose').onclick = function(){ $('help').style.display = 'none'; };
+$('help').onclick = function(e){ if(e.target === this) this.style.display = 'none'; };
+$('btnDemo').onclick = function(){
+  codeEl.value = DEMO;
+  setStat('已载入示例');
+  showTab('res');
+};
+$('btnDemo3d').onclick = function(){
+  codeEl.value = DEMO3D;
+  setStat('已载入 3D 示例 · 点运行');
+  doRun();
+};
+$('btnHouse').onclick = function(){
+  codeEl.value = HOUSE_DEMO;
+  setStat('已载入像素小屋 · 点运行');
+  doRun();
+};
+$('btnClear').onclick = function(){
+  codeEl.value = '';
+  outRes.innerHTML = '<span class="ln d">已清空。</span>';
+  outJs.innerHTML = '<span class="ln d">—</span>';
+  outJava.innerHTML = '<span class="ln d">—</span>';
+  outCpp.innerHTML = '<span class="ln d">—</span>';
+  outAst.innerHTML = '<span class="ln d">—</span>';
+  setStat('就绪');
+};
+
+/* 复制当前标签页内容 */
+$('btnCopy').onclick = function(){
+  var el = curTab === 'res' ? outRes :
+           curTab === 'js' ? outJs :
+           curTab === 'java' ? outJava :
+           curTab === 'cpp' ? outCpp : outAst;
+  var txt = el.textContent || '';
+  if(!txt || txt.indexOf('尚未') >= 0 || txt.indexOf('点「运行」') >= 0){
+    setStat('没有可复制的内容', false);
+    return;
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(function(){
+      setStat('已复制到剪贴板', true);
+    }).catch(function(){
+      setStat('复制失败，请长按选择', false);
+    });
+  }else{
+    setStat('浏览器不支持，请长按选择', false);
+  }
+};
+
+var tabs = document.querySelectorAll('.tab');
+for(var ti=0; ti<tabs.length; ti++){
+  tabs[ti].onclick = (function(el){
+    return function(){ showTab(el.getAttribute('data-tab')); };
+  })(tabs[ti]);
+}
+
+/* 快捷键 Ctrl/Cmd + Enter 运行 */
+codeEl.addEventListener('keydown', function(e){
+  if((e.ctrlKey || e.metaKey) && e.key === 'Enter'){
+    e.preventDefault();
+    doRun();
+  }
+  if(e.key === 'Tab'){
+    e.preventDefault();
+    var s = this.selectionStart, en = this.selectionEnd;
+    this.value = this.value.slice(0, s) + '    ' + this.value.slice(en);
+    this.selectionStart = this.selectionEnd = s + 4;
+  }
+});
+
+/* 3D 示例：用中文指令搭一个场景 */
+var DEMO3D = [
+'# 小语 3D · 用中文搭一个场景',
+'# 运行后点上面的「三维」标签看画面',
+'# 鼠标/手指拖动可以转视角',
+'',
+'三维()          # 打开 3D 画布',
+'背景("#0B1020")',
+'清场()',
+'',
+'# 地面：一个又扁又大的立方体',
+'立方体(0, -0.5, 0, 14, 0.3, 14, "#2A3A55")',
+'',
+'# 中间一座塔',
+'立方体(0, 1, 0, 1.6, 2, 1.6, "青")',
+'立方体(0, 2.4, 0, 1.0, 0.8, 1.0, "蓝")',
+'球(0, 3.4, 0, 0.55, "金")',
+'',
+'# 周围四个柱子',
+'柱(-3, 0.7, -3, 0.35, 1.4, "紫")',
+'柱(3, 0.7, -3, 0.35, 1.4, "粉")',
+'柱(-3, 0.7, 3, 0.35, 1.4, "橙")',
+'柱(3, 0.7, 3, 0.35, 1.4, "绿")',
+'',
+'# 几个彩球',
+'球(-4, 1.2, 0, 0.7, "红")',
+'球(4, 1.2, 0, 0.7, "黄")',
+'',
+'视角(0, 1, 0)   # 相机看向这里',
+'距离(13)        # 相机远近',
+'自转(真)        # 自动缓慢旋转',
+'',
+'打印 "场景搭好了！"'
+].join('\n');
+
+var HOUSE_DEMO = "# ============ 真建模 · 像素小屋 ============\n# 全部用中文指令搭，运行后点「三维」看\n\n三维()\n背景(\"#87CEEB\")\n清场()\n\n# ---- 草地地基 ----\n立方体(0, -0.25, 0, 16, 0.5, 16, \"绿\")\n\n# ---- 小路（从门口延伸出来）----\n立方体(0, 0.02, 5, 1.4, 0.06, 6, \"灰\")\n\n# ---- 房子四面墙（留出门）----\n立方体(0, 1.5, -2, 6, 3, 0.3, \"白\")\n立方体(-3, 1.5, 0, 0.3, 3, 4, \"白\")\n立方体(3, 1.5, 0, 0.3, 3, 4, \"白\")\n立方体(-2.2, 1.5, 2, 1.6, 3, 0.3, \"白\")\n立方体(2.2, 1.5, 2, 1.6, 3, 0.3, \"白\")\n\n# ---- 门 ----\n立方体(0, 1, 2, 1.2, 2, 0.15, \"棕\")\n球(0.42, 1, 2.12, 0.09, \"金\")\n\n# ---- 窗户 ----\n立方体(-3.15, 1.8, -0.5, 0.12, 1.1, 1.2, \"青\")\n立方体(3.15, 1.8, -0.5, 0.12, 1.1, 1.2, \"青\")\n立方体(0, 1.9, -2.15, 1.3, 1, 0.12, \"青\")\n\n# ---- 阶梯式屋顶（像素风斜顶）----\n立方体(0, 3.2, 0, 6.8, 0.4, 4.8, \"红\")\n立方体(0, 3.6, 0, 5.6, 0.4, 4.2, \"红\")\n立方体(0, 4.0, 0, 4.4, 0.4, 3.6, \"红\")\n立方体(0, 4.4, 0, 3.2, 0.4, 3.0, \"红\")\n立方体(0, 4.8, 0, 2.0, 0.4, 2.4, \"红\")\n\n# ---- 烟囱 ----\n立方体(1.8, 4.6, -1, 0.7, 2, 0.7, \"灰\")\n\n# ---- 门前台阶 ----\n立方体(0, 0.1, 2.6, 2, 0.2, 0.7, \"灰\")\n\n# ---- 左边一棵树 ----\n柱(-5, 1, -2, 0.3, 2, \"棕\")\n球(-5, 2.6, -2, 1.2, \"绿\")\n球(-5.7, 2.2, -1.6, 0.8, \"绿\")\n\n# ---- 右边一棵树 ----\n柱(5, 1, -2, 0.3, 2, \"棕\")\n球(5, 2.6, -2, 1.2, \"绿\")\n球(5.6, 2.3, -1.5, 0.8, \"绿\")\n\n# ---- 院子栅栏 ----\n立方体(-6, 0.6, 4, 0.2, 1.2, 0.2, \"棕\")\n立方体(-4.5, 0.6, 4, 0.2, 1.2, 0.2, \"棕\")\n立方体(4.5, 0.6, 4, 0.2, 1.2, 0.2, \"棕\")\n立方体(6, 0.6, 4, 0.2, 1.2, 0.2, \"棕\")\n\n# ---- 花坛 ----\n立方体(-4.5, 0.15, 2.5, 1.2, 0.3, 1.2, \"棕\")\n球(-4.7, 0.55, 2.4, 0.22, \"红\")\n球(-4.3, 0.55, 2.6, 0.22, \"黄\")\n球(-4.6, 0.55, 2.8, 0.22, \"粉\")\n\n视角(0, 1.6, 0)\n距离(20)\n自转(真)\n\n打印 \"小屋搭好了！走近看看，可以按方向键移动视角。\"\n";
+
+/* 打开就载入示例 */
+codeEl.value = DEMO;
+showTab('res');
+setStat('就绪 · 点「运行」');
+</script>
+</body>
+</html>
