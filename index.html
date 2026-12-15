@@ -125,6 +125,7 @@ canvas.out{display:block; width:100%; height:100%; touch-action:none}
         <div class="tab" data-tab="java">Java</div>
         <div class="tab" data-tab="cpp">C++</div>
         <div class="tab" data-tab="android">安卓</div>
+        <div class="tab" data-tab="xml">XML</div>
         <div class="tab" data-tab="three">三维</div>
         <div class="tab" data-tab="ast">语法树</div>
       </div>
@@ -137,6 +138,19 @@ canvas.out{display:block; width:100%; height:100%; touch-action:none}
       <pre class="out hide" id="outCpp"><span class="ln d">点「运行」后显示 C++ 源码。</span></pre>
       <div class="out hide" id="outAndroid" style="padding:14px;overflow:auto;font-size:13px;line-height:1.8">
         <span class="ln d">点在「安卓」标签这里，把小语代码编译成安卓工程。</span>
+      </div>
+      <div class="out hide" id="outXml" style="padding:12px 14px;overflow:auto;font-size:13px;line-height:1.8">
+        <div style="font-size:12px;color:var(--dim);margin-bottom:8px">
+          把 XML 贴进来（Android 布局 / 资源 / manifest 都行），点「编译 XML」→ 检查语法 + 自动格式化。
+        </div>
+        <textarea id="xmlIn" spellcheck="false" autocapitalize="off" autocorrect="off"
+          style="width:100%;height:150px;background:var(--code);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;line-height:1.6;resize:vertical"></textarea>
+        <div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap">
+          <button class="primary" id="btnXmlGo">编译 XML ▶</button>
+          <button class="ghost" id="btnXmlDemo">示例</button>
+        </div>
+        <div id="xmlMsg" style="font-size:12.5px;color:var(--dim);line-height:1.8;margin-bottom:6px"></div>
+        <pre id="xmlOut" style="font-size:12px;line-height:1.6;color:var(--ok);background:var(--code);padding:10px;overflow:auto;white-space:pre;border:1px solid var(--line)"></pre>
       </div>
       <canvas id="cv3d" class="out hide" style="touch-action:none"></canvas>
       <div id="modelPanel" class="hide" style="display:block;border-top:1px solid var(--line);padding:10px 12px;background:var(--panel)">
@@ -2503,6 +2517,128 @@ function renderAndroid(){
   }
 }
 
+/* ================= 5.6 XML 编译器（检查 + 格式化） ================= */
+var XML_SAMPLE = [
+  '<?xml version="1.0" encoding="utf-8"?>',
+  '<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"',
+  '    android:layout_width="match_parent"',
+  '    android:layout_height="match_parent"',
+  '    android:orientation="vertical">',
+  '',
+  '    <TextView',
+  '        android:id="@+id/title"',
+  '        android:layout_width="match_parent"',
+  '        android:layout_height="wrap_content"',
+  '        android:text="小语 · Hello" />',
+  '',
+  '    <Button',
+  '        android:id="@+id/go"',
+  '        android:layout_width="wrap_content"',
+  '        android:layout_height="wrap_content"',
+  '        android:text="点我" />',
+  '</LinearLayout>'
+].join('\n');
+
+function xmlEscAttr(v){
+  return String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+}
+function xmlEscText(v){
+  return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* 把一个 XML 元素（含子节点）序列化成缩进格式 */
+function xmlSerNode(node, depth){
+  var pad = new Array(depth + 1).join('  ');
+  if(node.nodeType === 3){
+    var t = String(node.nodeValue).replace(/\s+/g, ' ').trim();
+    return t ? pad + xmlEscText(t) : '';
+  }
+  if(node.nodeType === 8){
+    return pad + '<!--' + node.nodeValue + '-->';
+  }
+  if(node.nodeType !== 1) return '';
+  var tag = node.tagName;
+  var attrs = '';
+  for(var i = 0; i < node.attributes.length; i++){
+    var a = node.attributes[i];
+    attrs += ' ' + a.name + '="' + xmlEscAttr(a.value) + '"';
+  }
+  var inner = [];
+  for(var j = 0; j < node.childNodes.length; j++){
+    var c = node.childNodes[j];
+    if(c.nodeType === 1 || c.nodeType === 8) inner.push(c);
+    else if(c.nodeType === 3 && String(c.nodeValue).trim()) inner.push(c);
+  }
+  if(!inner.length) return pad + '<' + tag + attrs + ' />';
+  var out = pad + '<' + tag + attrs + '>';
+  for(var k = 0; k < inner.length; k++){
+    var ch = inner[k];
+    if(ch.nodeType === 1){
+      out += '\n' + xmlSerNode(ch, depth + 1);
+    }else if(ch.nodeType === 8){
+      out += '\n' + xmlSerNode(ch, depth + 1);
+    }else{
+      out += '\n' + xmlSerNode(ch, depth + 1);
+    }
+  }
+  out += '\n' + pad + '</' + tag + '>';
+  return out;
+}
+
+/* 编译一个 XML 字符串：返回 { ok, tree, text, elements, attrs, msg } */
+function xmlCompile(src){
+  src = String(src || '');
+  if(!src.trim()) return { ok:false, msg:'还没有 XML，先贴一段进来' };
+  var doc;
+  try{
+    doc = new DOMParser().parseFromString(src, 'application/xml');
+  }catch(e){
+    return { ok:false, msg:'XML 解析失败：' + e.message };
+  }
+  var pe = doc.getElementsByTagName('parsererror');
+  if(pe && pe.length){
+    var raw = (pe[0].textContent || '').replace(/\s+/g, ' ').trim();
+    var m = /line\s*(?:number\s*)?(\d+)(?:\s*,?\s*(?:at\s*)?column\s*(\d+))?/i.exec(raw)
+          || /第\s*(\d+)\s*行(?:\s*第?\s*(\d+)\s*列)?/.exec(raw)
+          || /^(\d+):(\d+):\s*(.*)$/.exec(raw);
+    var where = '', detail = raw;
+    if(m){
+      where = '第 ' + m[1] + ' 行' + (m[2] ? ' 第 ' + m[2] + ' 列' : '') + '：';
+      detail = m[3] ? m[3] : raw.slice(m.index + m[0].length).replace(/^[:\s]+/, '');
+    }
+    return { ok:false, msg:'✗ XML 不合法 → ' + where + detail.slice(0, 160) };
+  }
+  var root = doc.documentElement;
+  if(!root) return { ok:false, msg:'✗ XML 里没有根元素' };
+
+  var elCount = 0, atCount = 0;
+  (function walk(n){
+    if(n.nodeType === 1){ elCount++; atCount += n.attributes.length; }
+    for(var i = 0; i < n.childNodes.length; i++) walk(n.childNodes[i]);
+  })(root);
+
+  var head = '';
+  var m2 = /^\s*<\?xml[^>]*\?>/.exec(src);
+  if(m2) head = '<?xml version="1.0" encoding="utf-8"?>\n';
+  var text = head + xmlSerNode(root, 0);
+
+  return { ok:true, tree: root, text:text, elements: elCount, attrs: atCount, root: root.tagName,
+           msg:'✓ 编译通过 · 根元素 <' + root.tagName + '> · 元素 ' + elCount + ' 个 · 属性 ' + atCount + ' 个' };
+}
+
+function xmlRunUI(){
+  var inEl = document.getElementById('xmlIn');
+  var msgEl = document.getElementById('xmlMsg');
+  var outEl = document.getElementById('xmlOut');
+  if(!inEl) return;
+  var r = xmlCompile(inEl.value);
+  msgEl.textContent = r.msg;
+  msgEl.style.color = r.ok ? 'var(--ok)' : 'var(--err)';
+  outEl.textContent = r.ok ? r.text : '';
+  xmlLastText = r.ok ? r.text : '';
+}
+var xmlLastText = '';
+
 /* ================= 6. 界面 ================= */
 var $ = function(id){ return document.getElementById(id); };
 var codeEl = $('code'), outRes = $('outRes'), outJs = $('outJs'),
@@ -2522,6 +2658,8 @@ function showTab(name){
   var outAnd = document.getElementById('outAndroid');
   if(outAnd) outAnd.className = 'out' + (name === 'android' ? '' : ' hide');
   if(name === 'android') renderAndroid();
+  var outXmlEl = document.getElementById('outXml');
+  if(outXmlEl) outXmlEl.className = 'out' + (name === 'xml' ? '' : ' hide');
   var cv = document.getElementById('cv3d');
   if(cv) cv.className = 'out' + (name === 'three' ? '' : ' hide');
   var mp = document.getElementById('modelPanel');
@@ -2944,6 +3082,15 @@ document.getElementById('mDel').onclick = function(){
 
 /* ============ 事件绑定 ============ */
 $('btnRun').onclick = doRun;
+
+/* ---------- XML 编译器按钮 ---------- */
+$('btnXmlGo').onclick = xmlRunUI;
+$('btnXmlDemo').onclick = function(){
+  var inEl = document.getElementById('xmlIn');
+  inEl.value = XML_SAMPLE;
+  xmlRunUI();
+};
+document.getElementById('xmlIn').value = XML_SAMPLE;
 $('btnHelp').onclick = function(){ $('help').style.display = 'block'; };
 $('btnHelpClose').onclick = function(){ $('help').style.display = 'none'; };
 $('help').onclick = function(e){ if(e.target === this) this.style.display = 'none'; };
@@ -2981,8 +3128,11 @@ $('btnCopy').onclick = function(){
            curTab === 'js' ? outJs :
            curTab === 'java' ? outJava :
            curTab === 'cpp' ? outCpp :
-           curTab === 'android' ? outAndroid : outAst;
-  var txt = (curTab === 'android') ? (__xyAndroid ? __xyAndroid.java : '') : (el.textContent || '');
+           curTab === 'android' ? document.getElementById('outAndroid') :
+           curTab === 'xml' ? document.getElementById('outXml') : outAst;
+  var txt = (curTab === 'android') ? (__xyAndroid ? __xyAndroid.java : '')
+          : (curTab === 'xml') ? (document.getElementById('xmlOut').textContent || '')
+          : (el.textContent || '');
   if(!txt || txt.indexOf('尚未') >= 0 || txt.indexOf('点「运行」') >= 0){
     setStat('没有可复制的内容', false);
     return;
