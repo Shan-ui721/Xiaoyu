@@ -124,6 +124,7 @@ canvas.out{display:block; width:100%; height:100%; touch-action:none}
         <div class="tab" data-tab="js">JS</div>
         <div class="tab" data-tab="java">Java</div>
         <div class="tab" data-tab="cpp">C++</div>
+        <div class="tab" data-tab="android">安卓</div>
         <div class="tab" data-tab="three">三维</div>
         <div class="tab" data-tab="ast">语法树</div>
       </div>
@@ -134,6 +135,9 @@ canvas.out{display:block; width:100%; height:100%; touch-action:none}
       <pre class="out hide" id="outJs"><span class="ln d">点「运行」后显示编译结果。</span></pre>
       <pre class="out hide" id="outJava"><span class="ln d">点「运行」后显示 Java 源码。</span></pre>
       <pre class="out hide" id="outCpp"><span class="ln d">点「运行」后显示 C++ 源码。</span></pre>
+      <div class="out hide" id="outAndroid" style="padding:14px;overflow:auto;font-size:13px;line-height:1.8">
+        <span class="ln d">点在「安卓」标签这里，把小语代码编译成安卓工程。</span>
+      </div>
       <canvas id="cv3d" class="out hide" style="touch-action:none"></canvas>
       <div id="modelPanel" class="hide" style="display:block;border-top:1px solid var(--line);padding:10px 12px;background:var(--panel)">
         <div style="font-size:11px;color:var(--accent);letter-spacing:.1em;margin-bottom:8px">建模面板 · 填好点添加</div>
@@ -2245,6 +2249,260 @@ function astText(ast){
   return lines.join('\n');
 }
 
+/* ================= 5.5 安卓工程生成器 ================= */
+var ANDROID_PKG = 'com.tianhe.xiaoyu';
+
+/* 把 compileJava 出来的 Main.java 改造成安卓的 MainActivity.java：
+   - 输出从 System.out 改成屏幕上的 TextView
+   - 加一个 Activity 的 onCreate，把界面搭好、调用小语的主程序 */
+function buildAndroidJava(java){
+  var helper = [
+    '    static android.widget.TextView xyTv;',
+    '    static void xiaoyuOut(final String s) {',
+    '        if (xyTv != null) xyTv.post(new Runnable(){ public void run(){ xyTv.append(s + "\\n"); } });',
+    '    }',
+    '    @Override protected void onCreate(android.os.Bundle b) {',
+    '        super.onCreate(b);',
+    '        android.widget.ScrollView sv = new android.widget.ScrollView(this);',
+    '        xyTv = new android.widget.TextView(this);',
+    '        xyTv.setTextSize(18);',
+    '        xyTv.setPadding(32, 32, 32, 32);',
+    '        xyTv.setText("小语 · 安卓版\\n\\n");',
+    '        sv.addView(xyTv);',
+    '        setContentView(sv);',
+    '        xiaoyuMain();',
+    '    }'
+  ].join('\n');
+
+  var j = java;
+  j = j.replace('public class Main {', 'public class MainActivity extends android.app.Activity {\n' + helper);
+  j = j.replace('System.out.println(sb);', 'xiaoyuOut(sb.toString());');
+  j = j.replace('public static void main(String[] args) {', 'public void xiaoyuMain() {');
+  j = 'package ' + ANDROID_PKG + ';\n\n' + j;
+  return j;
+}
+
+var ANDROID_STATIC_FILES = [
+  ['settings.gradle', [
+    "pluginManagement {",
+    "    repositories { google(); mavenCentral(); gradlePluginPortal() }",
+    "}",
+    "dependencyResolutionManagement {",
+    "    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)",
+    "    repositories { google(); mavenCentral() }",
+    "}",
+    'rootProject.name = "XiaoyuApp"',
+    "include ':app'",
+    ""
+  ].join('\n')],
+  ['build.gradle', [
+    "plugins {",
+    "    id 'com.android.application' version '8.5.2' apply false",
+    "}",
+    ""
+  ].join('\n')],
+  ['gradle.properties', [
+    "org.gradle.jvmargs=-Xmx1g",
+    "android.useAndroidX=true",
+    ""
+  ].join('\n')],
+  ['app/build.gradle', [
+    "plugins { id 'com.android.application' }",
+    "",
+    "android {",
+    "    namespace 'com.tianhe.xiaoyu'",
+    "    compileSdk 34",
+    "    defaultConfig {",
+    "        applicationId \"com.tianhe.xiaoyu\"",
+    "        minSdk 24",
+    "        targetSdk 34",
+    "        versionCode 1",
+    "        versionName \"1.0\"",
+    "    }",
+    "    compileOptions {",
+    "        sourceCompatibility JavaVersion.VERSION_17",
+    "        targetCompatibility JavaVersion.VERSION_17",
+    "    }",
+    "}",
+    ""
+  ].join('\n')],
+  ['app/src/main/AndroidManifest.xml', [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
+    '    <application android:label="@string/app_name" android:theme="@android:style/Theme.Material.Light">',
+    '        <activity android:name=".MainActivity" android:exported="true">',
+    '            <intent-filter>',
+    '                <action android:name="android.intent.action.MAIN" />',
+    '                <category android:name="android.intent.category.LAUNCHER" />',
+    '            </intent-filter>',
+    '        </activity>',
+    '    </application>',
+    '</manifest>',
+    ""
+  ].join('\n')],
+  ['app/src/main/res/values/strings.xml', [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<resources>',
+    '    <string name="app_name">小语应用</string>',
+    '</resources>',
+    ""
+  ].join('\n')],
+  ['.github/workflows/android.yml', [
+    "name: Build APK",
+    "on: [push, workflow_dispatch]",
+    "jobs:",
+    "  build:",
+    "    runs-on: ubuntu-latest",
+    "    steps:",
+    "      - uses: actions/checkout@v4",
+    "      - uses: actions/setup-java@v4",
+    "        with:",
+    "          distribution: temurin",
+    "          java-version: '17'",
+    "      - uses: gradle/actions/setup-gradle@v3",
+    "        with:",
+    "          gradle-version: '8.7'",
+    "      - run: gradle assembleDebug",
+    "      - uses: actions/upload-artifact@v4",
+    "        with:",
+    "          name: app-debug-apk",
+    "          path: app/build/outputs/apk/debug/app-debug.apk",
+    ""
+  ].join('\n')],
+  ['README.md', [
+    "# 小语安卓应用",
+    "",
+    "这个工程由「小语编程」自动生成：小语代码 → Java → 安卓工程。",
+    "",
+    "## 方式一：GitHub Actions 直接出 APK（不用装 Android Studio）",
+    "1. 在 GitHub 新建仓库，把这里所有文件上传（包括隐藏的 .github 文件夹）",
+    "2. 打开仓库的 Actions 页面 → Build APK → 跑完在 Artifacts 里下载 app-debug-apk",
+    "",
+    "## 方式二：Android Studio",
+    "打开这个文件夹 → 等 Gradle 同步 → Build → Build APK(s)",
+    "",
+    "## 说明",
+    "- 打印 的内容会显示在手机屏幕上",
+    "- 三维（3D 画面）指令在安卓版里暂不支持",
+    ""
+  ].join('\n')]
+];
+
+function buildAndroidProject(src){
+  var ast = parse(tokenize(src));
+  var java = buildAndroidJava(compileJava(ast));
+  var files = [];
+  ANDROID_STATIC_FILES.forEach(function(f){ files.push({ name: f[0], text: f[1] }); });
+  files.push({ name: 'app/src/main/java/com/tianhe/xiaoyu/MainActivity.java', text: java });
+  return { files: files, java: java };
+}
+
+/* ---------- 极简 zip（store 不压缩），给下载安卓工程用 ---------- */
+var CRC32_TABLE = null;
+function crc32(u8){
+  if(!CRC32_TABLE){
+    CRC32_TABLE = new Uint32Array(256);
+    for(var n=0;n<256;n++){
+      var c=n;
+      for(var k=0;k<8;k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      CRC32_TABLE[n] = c >>> 0;
+    }
+  }
+  var crc = 0xFFFFFFFF;
+  for(var i=0;i<u8.length;i++) crc = (CRC32_TABLE[(crc ^ u8[i]) & 0xFF] ^ (crc >>> 8)) >>> 0;
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+function utf8Bytes(str){
+  if(typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str);
+  var b = unescape(encodeURIComponent(str)), a = new Uint8Array(b.length);
+  for(var i=0;i<b.length;i++) a[i] = b.charCodeAt(i);
+  return a;
+}
+function zipStore(files){
+  var out = [];
+  function p16(a, n){ a.push(n & 255, (n >>> 8) & 255); }
+  function p32(a, n){ a.push(n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255); }
+  var central = [], offset = 0;
+  files.forEach(function(f){
+    var nb = utf8Bytes(f.name), db = utf8Bytes(f.text || '');
+    var crc = crc32(db);
+    var lh = [];
+    p32(lh, 0x04034b50); p16(lh, 20); p16(lh, 0x0800); p16(lh, 0);
+    p16(lh, 0); p16(lh, 0);
+    p32(lh, crc); p32(lh, db.length); p32(lh, db.length);
+    p16(lh, nb.length); p16(lh, 0);
+    for(var i=0;i<nb.length;i++) lh.push(nb[i]);
+    for(var j=0;j<db.length;j++) lh.push(db[j]);
+
+    var cd = [];
+    p32(cd, 0x02014b50); p16(cd, 20); p16(cd, 20); p16(cd, 0x0800); p16(cd, 0);
+    p16(cd, 0); p16(cd, 0);
+    p32(cd, crc); p32(cd, db.length); p32(cd, db.length);
+    p16(cd, nb.length); p16(cd, 0); p16(cd, 0); p16(cd, 0); p16(cd, 0);
+    p32(cd, 0); p32(cd, offset);
+    for(var m=0;m<nb.length;m++) cd.push(nb[m]);
+    central.push(cd);
+
+    for(var t=0;t<lh.length;t++) out.push(lh[t]);
+    offset += lh.length;
+  });
+  var cdStart = out.length, cdSize = 0;
+  central.forEach(function(c){
+    cdSize += c.length;
+    for(var i=0;i<c.length;i++) out.push(c[i]);
+  });
+  var eo = [];
+  p32(eo, 0x06054b50); p16(eo, 0); p16(eo, 0);
+  p16(eo, files.length); p16(eo, files.length);
+  p32(eo, cdSize); p32(eo, cdStart); p16(eo, 0);
+  for(var q=0;q<eo.length;q++) out.push(eo[q]);
+  return new Uint8Array(out);
+}
+
+var __xyAndroid = null;
+function downloadAndroidZip(){
+  if(!__xyAndroid) return;
+  var bytes = zipStore(__xyAndroid.files.map(function(f){ return { name: f.name, text: f.text }; }));
+  var blob = new Blob([bytes], { type: 'application/zip' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'xiaoyu-android.zip';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ try{ URL.revokeObjectURL(a.href); }catch(e){} }, 3000);
+}
+
+function renderAndroid(){
+  var el = document.getElementById('outAndroid');
+  if(!el) return;
+  var src = codeEl.value;
+  if(!src.trim()){
+    el.innerHTML = '<span class="ln w">还没有代码。先在上面写几行小语，再回来看这里。</span>';
+    return;
+  }
+  try{
+    var proj = buildAndroidProject(src);
+    __xyAndroid = proj;
+    var rows = proj.files.map(function(f){
+      return '<div style="font-size:11.5px;color:var(--dim)">· ' + esc(f.name) + '</div>';
+    }).join('');
+    el.innerHTML =
+      '<div style="font-size:12px;color:var(--dim);line-height:1.9">' +
+        '<b style="color:var(--text);font-size:13px">安卓工程已生成</b><br>' +
+        '小语代码 → Java → 安卓工程。下载 zip 后两种出 APK 的办法：<br>' +
+        '① 用 Android Studio 打开 → Build → Build APK(s)<br>' +
+        '② 推到 GitHub，Actions 自动帮你打 APK（包里带好 workflow）' +
+      '</div>' +
+      '<div style="margin:10px 0"><button class="primary" id="btnDlAndroid">⬇ 下载安卓工程 .zip</button></div>' +
+      '<div style="margin:8px 0">' + rows + '</div>' +
+      '<div style="font-size:11px;color:var(--dim);margin:6px 0 4px">MainActivity.java 预览</div>' +
+      '<pre style="font-size:11px;line-height:1.6;color:var(--ok);background:#0a0e14;padding:8px;overflow:auto;max-height:220px">' + esc(proj.java) + '</pre>';
+    document.getElementById('btnDlAndroid').onclick = downloadAndroidZip;
+  }catch(e){
+    __xyAndroid = null;
+    el.innerHTML = '<span class="ln e">编译安卓失败：' + esc(e.message || e) + '</span>';
+  }
+}
+
 /* ================= 6. 界面 ================= */
 var $ = function(id){ return document.getElementById(id); };
 var codeEl = $('code'), outRes = $('outRes'), outJs = $('outJs'),
@@ -2261,6 +2519,9 @@ function showTab(name){
   outJs.className   = 'out' + (name === 'js'   ? '' : ' hide');
   outJava.className = 'out' + (name === 'java' ? '' : ' hide');
   outCpp.className  = 'out' + (name === 'cpp'  ? '' : ' hide');
+  var outAnd = document.getElementById('outAndroid');
+  if(outAnd) outAnd.className = 'out' + (name === 'android' ? '' : ' hide');
+  if(name === 'android') renderAndroid();
   var cv = document.getElementById('cv3d');
   if(cv) cv.className = 'out' + (name === 'three' ? '' : ' hide');
   var mp = document.getElementById('modelPanel');
@@ -2708,6 +2969,9 @@ $('btnClear').onclick = function(){
   outJava.innerHTML = '<span class="ln d">—</span>';
   outCpp.innerHTML = '<span class="ln d">—</span>';
   outAst.innerHTML = '<span class="ln d">—</span>';
+  var oa = document.getElementById('outAndroid');
+  if(oa) oa.innerHTML = '<span class="ln d">—</span>';
+  __xyAndroid = null;
   setStat('就绪');
 };
 
@@ -2716,8 +2980,9 @@ $('btnCopy').onclick = function(){
   var el = curTab === 'res' ? outRes :
            curTab === 'js' ? outJs :
            curTab === 'java' ? outJava :
-           curTab === 'cpp' ? outCpp : outAst;
-  var txt = el.textContent || '';
+           curTab === 'cpp' ? outCpp :
+           curTab === 'android' ? outAndroid : outAst;
+  var txt = (curTab === 'android') ? (__xyAndroid ? __xyAndroid.java : '') : (el.textContent || '');
   if(!txt || txt.indexOf('尚未') >= 0 || txt.indexOf('点「运行」') >= 0){
     setStat('没有可复制的内容', false);
     return;
